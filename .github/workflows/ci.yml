@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: SonarQube scan
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PR_KEY: ${{ github.event.pull_request.number }}
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_BASE: ${{ github.base_ref }}
+        run: |
+          if [ -n "$PR_KEY" ]; then
+            npx --yes @sonar/scan \
+              -Dsonar.host.url=https://sonarcloud.io \
+              "-Dsonar.pullrequest.key=$PR_KEY" \
+              "-Dsonar.pullrequest.branch=$PR_BRANCH" \
+              "-Dsonar.pullrequest.base=$PR_BASE"
+          else
+            npx --yes @sonar/scan -Dsonar.host.url=https://sonarcloud.io
+          fi
