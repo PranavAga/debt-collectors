@@ -27,7 +27,7 @@ Every attempt is in [`bakeoff/results.jsonl`](bakeoff/results.jsonl), and Tirion
 | 3 | `no-else-return` | 1 | exit 0, 130 s | 4 | 17 lines | pass after one rerun of an unrelated flaky test ¹ | ✅ [PR #3](https://github.com/PranavAga/prl-citizen-frontend/pull/3), merged |
 | 4 | `no-unnecessary-type-assertion` | 1 | exit 0, 117 s | 4 | 2 lines | `tsc`: import left unused ² | ❌ |
 | | | 2 | **exit 143** (timeout), 906 s | 13 | 14 lines | duplicated the function, turned an `import` into an `export` | ❌ |
-| | | 3 | exit 0, 127 s | 5 | 4 lines | correct, but prettier: leftover blank line | ❌ (passes after prettier ³) |
+| | | 3 | exit 0, 127 s | 5 | 4 lines | correct, but prettier: leftover blank line | ✅ after prettier ³: [PR #4](https://github.com/PranavAga/prl-citizen-frontend/pull/4), merged |
 | 5 | `no-useless-assignment` | 1 | exit 0, 341 s | 14 | 3 lines | correct, but prettier: stray blank line | ❌ |
 | | | 2 | exit 1, 542 s | 15 | 2 lines | correct, but lost the line's indentation | ❌ |
 | | | 3 | exit 0, 112 s | 3 | 3 lines | **deleted a live assignment** (`redirectUrl = RESPONDENT_CHECK_ANSWERS`), a behaviour change caught by `tsc` | ❌ |
@@ -40,12 +40,12 @@ Every attempt is in [`bakeoff/results.jsonl`](bakeoff/results.jsonl), and Tirion
 
 ## On GitHub
 
-| | PR #1 | PR #2 | PR #3 |
-|---|---|---|---|
-| Changed file | leaf | `form/validation.ts` (imported almost everywhere) | `common/dateformatter.ts` |
-| Test suites run (`--changedSince`) | 1 | 605 | 605 |
-| CI | 1 min 52 s | 3 min 37 s | 3 min 2 s |
-| SonarQube PR gate | OK, 0 new issues | OK, 0 new issues | OK, 0 new issues |
+| | PR #1 | PR #2 | PR #3 | PR #4 |
+|---|---|---|---|---|
+| Changed file | leaf | `form/validation.ts` (imported almost everywhere) | `common/dateformatter.ts` | leaf (`routeGuard.ts`) |
+| Test suites run (`--changedSince`) | 1 | 605 | 605 | 2 |
+| CI | 1 min 52 s | 3 min 37 s | 3 min 2 s | 1 min 49 s |
+| SonarQube PR gate | OK, 0 new issues | OK, 0 new issues | OK, 0 new issues | OK, 0 new issues |
 
 Branch protection on `master` requires `ci` and `SonarCloud Code Analysis`, including for admins. The three merges landed within a minute of each other. `master` CI cancelled the two older runs, and the last one verified all three (full suite with coverage).
 
