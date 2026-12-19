@@ -17,10 +17,10 @@ function newStore() {
 }
 
 describe("job states", () => {
-  it("has every state of the brief plus LOCAL_DONE", () => {
-    expect(JOB_STATES).toHaveLength(17);
+  it("has every state of the brief plus LOCAL_DONE and LABELLED", () => {
+    expect(JOB_STATES).toHaveLength(18);
     expect(JOB_STATES).toContain("LOCAL_DONE");
-    expect([...TERMINAL_STATES].sort()).toEqual(["ABANDONED", "LOCAL_DONE", "MERGED", "SKIPPED"]);
+    expect([...TERMINAL_STATES].sort()).toEqual(["ABANDONED", "LABELLED", "LOCAL_DONE", "MERGED", "SKIPPED"]);
     expect(isTerminal("MERGED")).toBe(true);
     expect(isTerminal("FIXING")).toBe(false);
   });
@@ -39,6 +39,12 @@ describe("job states", () => {
     expect(canTransition("TESTED", "LOCAL_DONE")).toBe(true);
     expect(canTransition("TESTED", "REVIEWED")).toBe(true);
     expect(canTransition("REVIEWED", "PUSHED")).toBe(true);
+  });
+
+  it("ends a label-only job at LABELLED, after the gate", () => {
+    expect(canTransition("GATE_PASSED", "LABELLED")).toBe(true);
+    expect(canTransition("SONAR_PENDING", "LABELLED")).toBe(false);
+    expect(isTerminal("LABELLED")).toBe(true);
   });
 
   it("lets a failed attempt retry, then fix again", () => {
@@ -167,6 +173,29 @@ describe("job store", () => {
     const job = store.setState(ISSUE.key, "TRIAGED");
     expect(job).toMatchObject({ createdAt: 1000, updatedAt: 2500 });
     store.close();
+  });
+});
+
+describe("job store: remote feedback", () => {
+  it("keeps SonarQube's complaint as a list, and adds the column to an older store", () => {
+    const { store } = newStore();
+    store.upsert(ISSUE);
+    expect(store.get(ISSUE.key)?.remoteFeedback).toBeUndefined();
+    store.patch(ISSUE.key, { remoteFeedback: ["a line 1: x", "b line 2: y"] });
+    expect(store.get(ISSUE.key)?.remoteFeedback).toEqual(["a line 1: x", "b line 2: y"]);
+    const path = join(tempDir(), "older.sqlite");
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE jobs (key TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE, state TEXT NOT NULL, rule TEXT NOT NULL,
+      file TEXT NOT NULL, line INTEGER NOT NULL, message TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, base_sha TEXT, branch TEXT,
+      pr_number INTEGER, reason TEXT, flaky_suites TEXT NOT NULL DEFAULT '[]', timings TEXT NOT NULL DEFAULT '{}', base_counts TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+    old.close();
+    const reopened = openJobStore(path);
+    onCleanup(() => {
+      reopened.close();
+    });
+    reopened.upsert(ISSUE);
+    reopened.patch(ISSUE.key, { remoteFeedback: ["z"] });
+    expect(reopened.get(ISSUE.key)?.remoteFeedback).toEqual(["z"]);
   });
 });
 

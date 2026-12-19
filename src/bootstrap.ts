@@ -13,7 +13,10 @@ import { stubFixer } from "./fixer-stub.ts";
 import type { Fixer } from "./fixer-stub.ts";
 import { runTirion } from "./tirion.ts";
 import type { TirionDeps } from "./tirion.ts";
-import { createJobTick } from "./jobs.ts";
+import { createJobLoop } from "./jobs.ts";
+import { createGitHub } from "./github.ts";
+import { createPublishTools } from "./publish.ts";
+import type { PublishDeps } from "./publish.ts";
 import { createOwnedLock } from "./mutex.ts";
 import { createJobRunner } from "./runner.ts";
 import { abandonJob, buildJobWorkflow, createJobTools } from "./workflow.ts";
@@ -26,7 +29,7 @@ import { CrewLockedError } from "./safety.ts";
 import type { IsAlive } from "./safety.ts";
 import { createScout, loadTriagePrompt } from "./scout.ts";
 import { createSonar } from "./sonar.ts";
-import type { FetchFn } from "./sonar.ts";
+import type { FetchFn, Sonar } from "./sonar.ts";
 
 export type MainEnv = {
   cwd: string;
@@ -43,16 +46,20 @@ export type MainEnv = {
   sonarToken?: string;
 };
 
-function scoutHook(config: NightConfig, env: MainEnv, clock: Clock): NonNullable<CrewDeps["rescan"]> {
+/** The SonarQube client: public reads work without a token; `SONAR_TOKEN` is sent when it is set. */
+function buildSonar(config: NightConfig, env: MainEnv, clock: Clock): Sonar {
   const token = env.sonarToken ?? process.env["SONAR_TOKEN"];
-  const sonar = createSonar({
+  return createSonar({
     fetch: env.fetch ?? fetch,
     ...config.sonar,
     ...(token === undefined || token === "" ? {} : { token }),
     clock,
   });
+}
+
+function scoutHook(config: NightConfig, env: MainEnv, clock: Clock): NonNullable<CrewDeps["rescan"]> {
   return createScout({
-    sonar,
+    sonar: buildSonar(config, env, clock),
     run: env.runner ?? execRunner(),
     ask: createModelPort(env.provider ?? createLocalProvider(config.model)),
     prompt: loadTriagePrompt(),
@@ -87,10 +94,23 @@ async function jobHooks(config: NightConfig, env: MainEnv, clock: Clock, ctx: Cr
   for (const tool of createJobTools(deps)) {
     tools.register(tool);
   }
+  // `gh` keeps its own login: the crew hands it no token. It runs from the target clone, never from a worktree.
+  const publish: PublishDeps = {
+    ...deps,
+    config,
+    clock,
+    sonar: buildSonar(config, env, clock),
+    github: createGitHub({ run, repo: config.repo, cwd: config.targetDir, baseBranch: config.baseBranch }),
+  };
   const workflow = buildJobWorkflow(config.mode);
+  if (config.mode === "label-only") {
+    for (const tool of createPublishTools(publish)) tools.register(tool);
+  }
   const runner = createJobRunner({ journalStore, checkpoints, tools, workflow, logger: ctx.logger });
+  const loop = createJobLoop({ runner, lock, abandon: (key, reason) => abandonJob(deps, key, reason) });
   return {
-    tick: createJobTick({ runner, lock, abandon: (key, reason) => abandonJob(deps, key, reason) }),
+    tick: loop.tick,
+    drain: loop.drain,
     journalSource: runner.journalSource,
     close: () => {
       checkpoints.close();

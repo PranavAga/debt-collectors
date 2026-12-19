@@ -51,6 +51,8 @@ export type NightConfig = {
   readonly heartbeatMs: number;
   readonly rescanMs: number;
   readonly pollMs: number;
+  /** How long the `sonar` step waits for a PR's checks and gate before it gives up (the PR stays open). */
+  readonly sonarWaitMs: number;
   /** An unfinished night older than this is not continued (amendment 9). */
   readonly nightMaxMs: number;
   readonly breaker: { readonly threshold: number; readonly pauseMs: number };
@@ -75,7 +77,7 @@ export type NightConfig = {
 };
 
 /** Values from the command line. They replace the file's values before validation. */
-export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean; scoutOnly?: boolean };
+export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean; scoutOnly?: boolean; maxPrs?: number };
 export type CliOptions = { configPath?: string; overrides: ConfigOverrides };
 
 type RawConfig = Record<string, unknown>;
@@ -167,6 +169,7 @@ function readTimings(r: Reader) {
     heartbeatMs: r.int("heartbeatMs", 1000),
     rescanMs: r.int("rescanMs", 1000),
     pollMs: r.int("pollMs", 1),
+    sonarWaitMs: r.int("sonarWaitMs", 1000),
     nightMaxMs: r.int("nightMaxMs", 1000),
   };
 }
@@ -278,6 +281,7 @@ function definedOverrides(overrides: ConfigOverrides): RawConfig {
   const result: RawConfig = {};
   if (overrides.mode !== undefined) result["mode"] = overrides.mode;
   if (overrides.fixer !== undefined) result["fixer"] = overrides.fixer;
+  if (overrides.maxPrs !== undefined) result["maxPrsPerNight"] = overrides.maxPrs;
   return result;
 }
 
@@ -300,11 +304,16 @@ export function loadConfig(
   return config;
 }
 
-const VALUE_FLAGS: ReadonlyMap<string, "mode" | "fixer" | "configPath"> = new Map([
+type ValueFlag = "mode" | "fixer" | "configPath" | "maxPrs";
+
+const VALUE_FLAGS: ReadonlyMap<string, ValueFlag> = new Map([
   ["--mode", "mode"],
   ["--fixer", "fixer"],
   ["--config", "configPath"],
+  ["--max-prs", "maxPrs"],
 ]);
+
+const WHOLE_NUMBER = /^\d{1,9}$/;
 
 function splitFlag(arg: string): [string, string | undefined] {
   const eq = arg.indexOf("=");
@@ -318,10 +327,18 @@ function takeValue(args: string[]): string | undefined {
   return args.shift();
 }
 
+/** `--max-prs` takes a whole number (0 included: the night opens no PR). */
+function readMaxPrs(text: string | undefined, errors: string[]): number | undefined {
+  if (text === undefined) return undefined;
+  if (WHOLE_NUMBER.test(text)) return Number(text);
+  errors.push(`--max-prs must be a whole number (got "${text}")`);
+  return undefined;
+}
+
 /** Turns `--mode local --once` style arguments into overrides. Lists every bad argument. */
 export function parseArgs(argv: readonly string[]): CliOptions {
   const errors: string[] = [];
-  const found: { mode?: string; fixer?: string; configPath?: string; once?: boolean; scoutOnly?: boolean } = {};
+  const found: { mode?: string; fixer?: string; configPath?: string; maxPrs?: string; once?: boolean; scoutOnly?: boolean } = {};
   const args = [...argv];
   while (args.length > 0) {
     const [name, inline] = splitFlag(args.shift() ?? "");
@@ -338,7 +355,11 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       else found[key] = value;
     }
   }
+  const { configPath, maxPrs: maxPrsText, ...overrides } = found;
+  const maxPrs = readMaxPrs(maxPrsText, errors);
   if (errors.length > 0) throw new ConfigError(errors);
-  const { configPath, ...overrides } = found;
-  return { ...(configPath === undefined ? {} : { configPath }), overrides };
+  return {
+    ...(configPath === undefined ? {} : { configPath }),
+    overrides: { ...overrides, ...(maxPrs === undefined ? {} : { maxPrs }) },
+  };
 }

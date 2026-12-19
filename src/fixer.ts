@@ -202,6 +202,12 @@ async function resetToBase(round: Round, job: Job): Promise<void> {
   if (staleLock !== undefined) deps.logger.event("job", job.key, "incident", `stale git lock removed: ${staleLock}`);
 }
 
+/** SonarQube's complaint about attempt 1, one line per issue or failed condition (a remote retry's feedback). */
+function remoteFeedbackOf(job: Job, attempt: number): string | undefined {
+  const lines = job.remoteFeedback ?? [];
+  return attempt >= 2 && lines.length > 0 ? lines.join("\n") : undefined;
+}
+
 function savedFeedback(deps: RetryDeps, key: string, attempt: number): string | undefined {
   if (attempt < 2) return undefined;
   const path = join(checksDirFor(deps.config.nightDir, key, attempt - 1), ERRORS_FILE);
@@ -250,7 +256,7 @@ async function solve(round: Round, feedback: string | undefined): Promise<SolveR
   const attempt = kind === "resume" ? job.attempt : beginAttempt(round, job);
   const started = mustGet(deps, key);
   await resetToBase(round, started);
-  const outcome = await runFixer(round, started, attempt, feedback ?? savedFeedback(deps, key, attempt));
+  const outcome = await runFixer(round, started, attempt, feedback ?? remoteFeedbackOf(started, attempt) ?? savedFeedback(deps, key, attempt));
   return finishAttempt(round, attempt, outcome);
 }
 

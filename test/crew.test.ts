@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentWorkflowRunOutput } from "@future-agi/omega-core";
 import { startCrew } from "../src/crew.ts";
-import { createJobTick } from "../src/jobs.ts";
+import { createJobLoop } from "../src/jobs.ts";
 import { createOwnedLock } from "../src/mutex.ts";
 import type { OwnedLock } from "../src/mutex.ts";
 import type { JobRunner } from "../src/runner.ts";
@@ -560,7 +560,8 @@ function loopCrew(s: Setup, ctxHook: (ctx: CrewContext) => Fake, extra: Partial<
           ctx.logger.event("job", key, "ABANDONED", reason);
           return ctx.store.setState(key, "ABANDONED", { reason });
         });
-      return { tick: createJobTick({ runner: fake.runner, lock: fake.lock, abandon }), journalSource: "explicit" };
+      const loop = createJobLoop({ runner: fake.runner, lock: fake.lock, abandon });
+      return { tick: loop.tick, drain: loop.drain, journalSource: "explicit" };
     },
     ...extra,
   });
@@ -828,5 +829,311 @@ describe("the job loop", () => {
     gates.get("K2")?.();
     await done;
     expect(order).toEqual(["in K1", "out K1", "in K2", "out K2"]);
+  });
+});
+
+// ---- the pipelined job loop (M7) -------------------------------------------------------------
+
+function pause(ms = 50): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** A promise the test opens when it wants a job's run to go on. */
+function gate(): { opened: Promise<void>; open: () => void } {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
+
+/** Walks a job through the label-only states, from wherever it is, to `last`. */
+function publishWalk(ctx: CrewContext, key: string, last: JobState): void {
+  const path: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED"];
+  for (const state of path.slice(0, path.indexOf(last) + 1)) {
+    const at = ctx.store.get(key)?.state ?? "TRIAGED";
+    // A job in RETRY goes straight to FIXING: its worktree is reused and its state left alone.
+    const due = at === "RETRY" ? state !== "WORKTREE_READY" : JOB_STATES.indexOf(at) <= JOB_STATES.indexOf(state);
+    if (due) ctx.store.setState(key, state);
+  }
+}
+
+describe("the pipelined job loop", () => {
+  it("a job waiting in sonar does not stop another job from fixing, and the tick does not wait for it", async () => {
+    const s = setup();
+    const lock = createOwnedLock();
+    const waiting = gate();
+    const order: string[] = [];
+    let seen: CrewContext | undefined;
+    const done = loopCrew(s, (ctx) => {
+      seen = ctx;
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner(async (job) => {
+        await lock.acquire(job.key);
+        order.push(`${job.key} fix`);
+        lock.release(job.key);
+        if (job.key === "K1") {
+          order.push("K1 waits for sonar");
+          await waiting.opened;
+          order.push("K1 done");
+        }
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      }, lock);
+    });
+    await pause();
+    expect(order).toEqual(["K1 fix", "K1 waits for sonar", "K2 fix"]);
+    expect(seen?.store.get("K2")?.state).toBe("LOCAL_DONE");
+    expect(seen?.store.get("K1")?.state).toBe("CLAIMED");
+    waiting.open();
+    await pause();
+    s.abort.abort();
+    expect(await done).toMatchObject({ reason: "signal" });
+    expect(order.at(-1)).toBe("K1 done");
+    expect(newLedger(s.config.nightDir, s.clock).items("done").map((i) => i.key).sort((a, b) => a.localeCompare(b))).toEqual(["K1", "K2"]);
+  });
+
+  it("refills a slot the moment a job ends, without waiting for the next tick", async () => {
+    const s = setup();
+    s.deps.config = { ...s.config, maxConcurrentJobs: 1 };
+    const gates = new Map<string, ReturnType<typeof gate>>([["K1", gate()], ["K2", gate()], ["K3", gate()]]);
+    let calls: string[] = [];
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      seed(ctx, "K3");
+      const fake = fakeRunner(async (job) => {
+        await gates.get(job.key)?.opened;
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+      calls = fake.calls;
+      return fake;
+    });
+    await pause();
+    expect(calls).toEqual(["K1"]); // one slot
+    gates.get("K1")?.open();
+    await pause();
+    expect(calls).toEqual(["K1", "K2"]); // no clock advance, so no tick: the slot refilled itself
+    gates.get("K2")?.open();
+    gates.get("K3")?.open();
+    await pause();
+    expect(calls).toEqual(["K1", "K2", "K3"]);
+    s.abort.abort();
+    await done;
+  });
+
+  it("does not refill a slot in --once mode: one pass of the loop is one batch", async () => {
+    const s = setup({ once: true });
+    s.deps.config = { ...s.config, maxConcurrentJobs: 1 };
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner((job) => {
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    await done;
+    const after = newLedger(s.config.nightDir, s.clock);
+    expect(after.items("done").map((i) => i.key)).toEqual(["K1"]);
+    expect(after.items("queued").map((i) => i.key)).toEqual(["K2"]);
+  });
+
+  it("PR cap: a PR needs a slot from the lease on, so jobs in flight finish and no new job is leased (logged once)", async () => {
+    const s = setup({ mode: "label-only", maxPrs: 1 });
+    const first = gate();
+    let calls: string[] = [];
+    let seen: CrewContext | undefined;
+    const done = loopCrew(s, (ctx) => {
+      seen = ctx;
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      seed(ctx, "K3");
+      const fake = fakeRunner(async (job) => {
+        await first.opened;
+        ctx.store.patch(job.key, { prNumber: 9 });
+        walk(ctx, job.key, "ABANDONED", "stopped for the test");
+        return output("succeeded");
+      });
+      calls = fake.calls;
+      return fake;
+    });
+    await pause();
+    expect(calls).toEqual(["K1"]); // K1 holds the only PR slot although it has no PR yet
+    first.open();
+    await pause();
+    expect(seen?.store.get("K1")?.prNumber).toBe(9);
+    expect(calls).toEqual(["K1"]); // its PR counts now: still capped
+    await s.clock.advance(5000);
+    expect(calls).toEqual(["K1"]);
+    expect(events(s).filter((e) => e.step === "pr-cap")).toHaveLength(1);
+    expect(events(s).find((e) => e.step === "pr-cap")?.msg).toContain("pr-cap reached (1 PRs a night)");
+    s.abort.abort();
+    await done;
+    expect(newLedger(s.config.nightDir, s.clock).items("queued").map((i) => i.key)).toEqual(["K2", "K3"]);
+  });
+
+  it("PR cap: a job that already has its PR is still leased and finishes, even ahead of an older queue item", async () => {
+    const s = setup({ mode: "label-only", maxPrs: 1, once: true });
+    let calls: string[] = [];
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K2");
+      seed(ctx, "K1", "FIXING");
+      ctx.store.patch("K1", { prNumber: 3 });
+      const fake = fakeRunner((job) => {
+        walk(ctx, job.key, "ABANDONED", "x");
+        return output("succeeded");
+      });
+      calls = fake.calls;
+      return fake;
+    });
+    expect(calls).toEqual(["K1"]);
+    expect(newLedger(s.config.nightDir, s.clock).items("queued").map((i) => i.key)).toEqual(["K2"]);
+  });
+
+  it("has no PR cap in local mode", async () => {
+    const s = setup({ once: true, maxPrs: 0 });
+    const calls: string[] = [];
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return fakeRunner((job) => {
+        calls.push(job.key);
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(calls).toEqual(["K1"]);
+    expect(count(s, "pr-cap")).toBe(0);
+  });
+
+  it("STOP with two jobs in flight lets both finish, leases nothing more, then parks", async () => {
+    const s = setup();
+    const gates = new Map<string, ReturnType<typeof gate>>([["K1", gate()], ["K2", gate()]]);
+    let calls: string[] = [];
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      seed(ctx, "K3");
+      const fake = fakeRunner(async (job) => {
+        await gates.get(job.key)?.opened;
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+      calls = fake.calls;
+      return fake;
+    });
+    await pause();
+    expect(calls).toEqual(["K1", "K2"]);
+    touchStop(s);
+    await s.clock.advance(5000); // the loop wakes, sees STOP and parks, but waits for the jobs in flight
+    gates.get("K1")?.open();
+    gates.get("K2")?.open();
+    expect(await done).toMatchObject({ reason: "stop-file" });
+    const after = newLedger(s.config.nightDir, s.clock);
+    expect(after.items("done").map((i) => i.key).sort((a, b) => a.localeCompare(b))).toEqual(["K1", "K2"]);
+    expect(after.items("queued").map((i) => i.key)).toEqual(["K3"]);
+    expect(calls).toEqual(["K1", "K2"]);
+  });
+
+  it("Ctrl+C with two jobs in flight interrupts both and keeps their leases for the next start", async () => {
+    const s = setup();
+    const hold = gate();
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner(async () => {
+        await hold.opened;
+        return output("failed", "interrupted");
+      });
+    });
+    await pause();
+    s.abort.abort();
+    hold.open();
+    expect(await done).toMatchObject({ reason: "signal" });
+    expect(count(s, "interrupted")).toBe(2);
+    expect(newLedger(s.config.nightDir, s.clock).items("done")).toEqual([]);
+  });
+
+  it("a remote retry is a new run, not an ending; LABELLED counts as a success for the breaker", async () => {
+    const s = setup({ once: true });
+    const states: Array<string | undefined> = [];
+    const ended: string[] = [];
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      const jobEnded = ctx.jobEnded.bind(ctx);
+      ctx.jobEnded = (key, state) => {
+        ended.push(`${key}:${state}`);
+        jobEnded(key, state);
+      };
+      return fakeRunner((job) => {
+        states.push(ctx.store.get(job.key)?.state);
+        if (states.length === 1) {
+          publishWalk(ctx, job.key, "SONAR_PENDING");
+          ctx.store.setState(job.key, "RETRY", { remoteFeedback: ["r line 1: m"] });
+        } else {
+          publishWalk(ctx, job.key, "LABELLED");
+        }
+        return output("succeeded");
+      });
+    });
+    expect(states).toEqual(["CLAIMED", "RETRY"]);
+    expect(ended).toEqual(["K1:LABELLED"]);
+    expect(events(s).filter((e) => e.step === "retry").map((e) => e.msg)).toHaveLength(1);
+    expect(newLedger(s.config.nightDir, s.clock).items("done").map((i) => i.key)).toEqual(["K1"]);
+  });
+
+  it("a run that fails while the job waits in RETRY is abandoned like any failed run", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return fakeRunner((job) => {
+        publishWalk(ctx, job.key, "SONAR_PENDING");
+        ctx.store.setState(job.key, "RETRY");
+        return output("failed", "job_worktree: boom");
+      });
+    });
+    expect(abandoned.at(-1)).toEqual(["K1", "the workflow failed: job_worktree: boom"]);
+  });
+
+  it("stops leasing while the breaker is paused, and the jobs left stay queued", async () => {
+    const s = setup();
+    s.deps.config = { ...s.config, maxConcurrentJobs: 1 };
+    const done = loopCrew(s, (ctx) => {
+      for (const key of ["K1", "K2", "K3", "K4"]) seed(ctx, key);
+      return fakeRunner((job) => {
+        walk(ctx, job.key, "ABANDONED", "bad");
+        return output("succeeded");
+      });
+    });
+    await pause();
+    s.abort.abort();
+    await done;
+    expect(count(s, "trip")).toBe(1);
+    expect(newLedger(s.config.nightDir, s.clock).items("queued").map((i) => i.key)).toEqual(["K4"]);
+  });
+
+  it("logs a failing lease or a failing job instead of dying", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      ctx.jobEnded = () => {
+        throw new Error("breaker broke");
+      };
+      return fakeRunner((job) => {
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(events(s).map((e) => e.msg)).toContain("the job loop failed: breaker broke");
+    const again = setup({ once: true });
+    await loopCrew(again, (ctx) => {
+      ctx.ledger.lease = () => {
+        throw new Error("db locked");
+      };
+      return fakeRunner(() => output("succeeded"));
+    });
+    expect(events(again).map((e) => e.msg)).toContain("could not lease a job: db locked");
   });
 });

@@ -70,9 +70,9 @@ describe("circuit breaker", () => {
     expect(breaker.pausedUntil()).toBeDefined();
   });
 
-  it("a MERGED or LOCAL_DONE job breaks the run of failures", () => {
+  it("a MERGED, LABELLED or LOCAL_DONE job breaks the run of failures", () => {
     const { breaker } = newBreaker();
-    for (const done of ["MERGED", "LOCAL_DONE"] as const) {
+    for (const done of ["MERGED", "LABELLED", "LOCAL_DONE"] as const) {
       recordJobEnd(breaker, "ABANDONED");
       recordJobEnd(breaker, "ABANDONED");
       recordJobEnd(breaker, done);

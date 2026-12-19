@@ -50,7 +50,7 @@ export function createBreaker({ threshold, pauseMs, clock }: BreakerOptions): Br
  */
 export function recordJobEnd(breaker: Breaker, state: JobState): boolean {
   if (state === "ABANDONED") return breaker.record(false);
-  if (state === "MERGED" || state === "LOCAL_DONE") breaker.record(true);
+  if (state === "MERGED" || state === "LOCAL_DONE" || state === "LABELLED") breaker.record(true);
   return false;
 }
 

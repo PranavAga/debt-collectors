@@ -47,6 +47,7 @@ describe("loadConfig", () => {
     expect(config.maxQueued).toBe(4);
     expect(config.snippetRadius).toBe(8);
     expect(config.model.timeoutMs).toBeGreaterThanOrEqual(900_000);
+    expect(config.sonarWaitMs).toBe(30 * 60_000);
   });
 
   it("validates the Scout fields", () => {
@@ -282,6 +283,15 @@ describe("parseArgs", () => {
 
   it("reads --scout-only", () => {
     expect(parseArgs(["--scout-only", "--mode", "local"])).toEqual({ overrides: { scoutOnly: true, mode: "local" } });
+  });
+
+  it("reads --max-prs as a whole number, and it replaces maxPrsPerNight", () => {
+    expect(parseArgs(["--max-prs", "1"])).toEqual({ overrides: { maxPrs: 1 } });
+    expect(parseArgs(["--max-prs=0", "--once"])).toEqual({ overrides: { once: true, maxPrs: 0 } });
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path, { maxPrs: 1 }, root).maxPrsPerNight).toBe(1);
+    expect(loadConfig(path, {}, root).maxPrsPerNight).toBe(10);
+    expect(errorsOf(() => parseArgs(["--max-prs", "two", "--max-prs"]))).toEqual(["--max-prs needs a value", '--max-prs must be a whole number (got "two")']);
   });
 
   it("returns empty overrides for no arguments", () => {

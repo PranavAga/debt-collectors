@@ -247,7 +247,7 @@ try {
   if ($isTirion) {
     $startedText = "tirion fix-$key-a1 started"
     Wait-ForEvent "'$startedText'" { param($e) $e.agent -eq "tirion" -and $e.job -eq $key -and $e.msg -eq $startedText } 600 | Out-Null
-    Say "$startedText: 30 more seconds, so Tirion opens its session and makes a model request"
+    Say "${startedText}: 30 more seconds, so Tirion opens its session and makes a model request"
     Start-Sleep -Seconds 30
   }
   Say "job $key is in FIXING: killing the crew (taskkill /T /F /PID $($script:crew.Id))"

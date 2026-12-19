@@ -21,12 +21,16 @@ export const JOB_STATES = [
   "ABANDONED",
   "SKIPPED",
   "LOCAL_DONE",
+  "LABELLED",
 ] as const;
 
 export type JobState = (typeof JOB_STATES)[number];
 
-/** Terminal states. `LOCAL_DONE` is local mode's "passed the local checks, stopped before push". */
-export const TERMINAL_STATES: readonly JobState[] = ["MERGED", "ABANDONED", "SKIPPED", "LOCAL_DONE"];
+/**
+ * Terminal states. `LOCAL_DONE` is local mode's "passed the local checks, stopped before push";
+ * `LABELLED` is label-only mode's "the PR passed the gate and carries the label" (amendment 11).
+ */
+export const TERMINAL_STATES: readonly JobState[] = ["MERGED", "ABANDONED", "SKIPPED", "LOCAL_DONE", "LABELLED"];
 
 export type Job = {
   /** The SonarQube issue key; also the queue's idempotency key. */
@@ -49,6 +53,8 @@ export type Job = {
   readonly timings: Readonly<Record<string, number>>;
   /** Rule counts of the target file at `baseSha`, taken once (the Gatekeeper's "before"). */
   readonly baseCounts?: Readonly<Record<string, number>>;
+  /** What SonarQube said about attempt 1 (one line per new issue or failed condition): the retry's feedback. */
+  readonly remoteFeedback?: readonly string[];
   readonly createdAt: number;
   readonly updatedAt: number;
 };
@@ -70,6 +76,7 @@ export type JobPatch = Partial<
     | "flakySuites"
     | "timings"
     | "baseCounts"
+    | "remoteFeedback"
   >
 >;
 
@@ -101,12 +108,13 @@ const FORWARD: Readonly<Record<JobState, readonly JobState[]>> = {
   PUSHED: ["PR_OPEN", "RETRY"],
   PR_OPEN: ["SONAR_PENDING", "RETRY"],
   SONAR_PENDING: ["GATE_PASSED", "RETRY"],
-  GATE_PASSED: ["REVIEWED", "MERGED", "RETRY"],
+  GATE_PASSED: ["REVIEWED", "MERGED", "LABELLED", "RETRY"],
   RETRY: ["FIXING"],
   MERGED: [],
   ABANDONED: [],
   SKIPPED: [],
   LOCAL_DONE: [],
+  LABELLED: [],
 };
 
 export function isTerminal(state: JobState): boolean {
@@ -138,6 +146,7 @@ const PATCH_COLUMNS = {
   flakySuites: "flaky_suites",
   timings: "timings",
   baseCounts: "base_counts",
+  remoteFeedback: "remote_feedback",
 } as const satisfies Record<keyof JobPatch, string>;
 
 const SCHEMA = `
@@ -157,6 +166,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   flaky_suites TEXT NOT NULL DEFAULT '[]',
   timings TEXT NOT NULL DEFAULT '{}',
   base_counts TEXT,
+  remote_feedback TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -191,6 +201,7 @@ function rowToJob(row: Row): Job {
   const prNumber = optInt(row, "pr_number");
   const reason = optText(row, "reason");
   const baseCounts = optText(row, "base_counts");
+  const remoteFeedback = optText(row, "remote_feedback");
   return {
     key: text(row, "key"),
     number: int(row, "number"),
@@ -207,6 +218,7 @@ function rowToJob(row: Row): Job {
     flakySuites: JSON.parse(text(row, "flaky_suites")) as string[],
     timings: JSON.parse(text(row, "timings")) as Record<string, number>,
     ...(baseCounts === undefined ? {} : { baseCounts: JSON.parse(baseCounts) as Record<string, number> }),
+    ...(remoteFeedback === undefined ? {} : { remoteFeedback: JSON.parse(remoteFeedback) as string[] }),
     createdAt: int(row, "created_at"),
     updatedAt: int(row, "updated_at"),
   };
@@ -234,6 +246,7 @@ function patchAssignments(patch: JobPatch): { sets: string[]; values: SQLInputVa
 function addMissingColumns(db: DatabaseSync): void {
   const columns = db.prepare("PRAGMA table_info(jobs)").all().map((row) => text(row, "name"));
   if (!columns.includes("base_counts")) db.exec("ALTER TABLE jobs ADD COLUMN base_counts TEXT");
+  if (!columns.includes("remote_feedback")) db.exec("ALTER TABLE jobs ADD COLUMN remote_feedback TEXT");
 }
 
 /** Opens (creating if needed) the job store on `node:sqlite`. */

@@ -30,12 +30,20 @@ export type JobRunner = {
   /** Where the tool journal came from (`explicit` when the runner passes its own); logged at start. */
   journalSource: string;
   /** Resumes the attempt's saved checkpoint when there is one, else starts the workflow. */
-  runOrResume(job: Pick<Job, "key" | "attempt">, signal?: AbortSignal): Promise<AgentWorkflowRunOutput>;
+  runOrResume(job: RunnableJob, signal?: AbortSignal): Promise<AgentWorkflowRunOutput>;
 };
 
-/** The journal run id and the checkpoint key of one fix attempt (amendment 3). Attempt 0 means "not started yet", so a1. */
-export function runIdFor(job: Pick<Job, "key" | "attempt">): string {
-  return `job-${job.key}-a${Math.max(job.attempt, 1)}`;
+/** What the runner needs to know of a job. `state` is optional: only a job in `RETRY` changes the run id. */
+export type RunnableJob = Pick<Job, "key" | "attempt"> & { state?: Job["state"] };
+
+/**
+ * The journal run id and the checkpoint key of one fix attempt (amendment 3). Attempt 0 means "not
+ * started yet", so a1. A job in `RETRY` is about to start the next attempt (a remote retry), so its run is
+ * `a<attempt + 1>`: a new lineage, never a replay of the attempt that was rejected.
+ */
+export function runIdFor(job: RunnableJob): string {
+  const attempt = job.state === "RETRY" ? job.attempt + 1 : Math.max(job.attempt, 1);
+  return `job-${job.key}-a${attempt}`;
 }
 
 /**
@@ -59,7 +67,7 @@ export function createJobRunner(options: JobRunnerOptions): JobRunner {
   requireToolJournal();
   const runtime = new OmegaRuntime({ tools: options.tools });
 
-  function runnerFor(job: Pick<Job, "key" | "attempt">): AgentWorkflowRunner {
+  function runnerFor(job: RunnableJob): AgentWorkflowRunner {
     const runId = runIdFor(job);
     return new AgentWorkflowRunner({
       runtime,

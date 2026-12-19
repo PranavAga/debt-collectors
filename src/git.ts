@@ -384,7 +384,8 @@ export async function commitFiles(
   return { sha: await headSha(runner, worktree), committed: true };
 }
 
-async function headSha(runner: CommandRunner, cwd: string): Promise<string> {
+/** The commit `HEAD` points at in `cwd`. */
+export async function headSha(runner: CommandRunner, cwd: string): Promise<string> {
   return (await git(runner, cwd, ["rev-parse", "HEAD"])).trim();
 }
 
@@ -397,6 +398,15 @@ export async function remoteBranchSha(
   const out = await git(runner, targetDir, ["ls-remote", "origin", `refs/heads/${branch}`], NETWORK_TIMEOUT_MS);
   const sha = out.trim().split(/\s+/)[0];
   return sha === undefined || sha === "" ? undefined : sha;
+}
+
+/**
+ * Pushes the worktree's `HEAD` to `origin/<branch>` with a lease on what the remote is known to hold:
+ * `remoteSha`, or nothing (the branch must not exist yet). A branch somebody else moved is refused by git.
+ */
+export async function pushBranch(runner: CommandRunner, worktree: string, branch: string, remoteSha: string | undefined): Promise<void> {
+  const lease = `--force-with-lease=refs/heads/${branch}:${remoteSha ?? ""}`;
+  await git(runner, worktree, ["push", lease, "origin", `HEAD:refs/heads/${branch}`], NETWORK_TIMEOUT_MS);
 }
 
 export type RemoveWorktreeOptions = { targetDir: string; worktreeDir: string; jobNumber: number | string };

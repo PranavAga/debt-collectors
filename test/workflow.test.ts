@@ -139,6 +139,12 @@ describe("the job runner on a real Omega workflow", () => {
     p.close();
   });
 
+  it("gives a job in RETRY the run id of the next attempt, so a remote retry is a new run", () => {
+    expect(runIdFor({ key: "K", attempt: 1, state: "RETRY" })).toBe("job-K-a2");
+    expect(runIdFor({ key: "K", attempt: 2, state: "FIXING" })).toBe("job-K-a2");
+    expect(runIdFor({ key: "K", attempt: 1, state: "SONAR_PENDING" })).toBe("job-K-a1");
+  });
+
   it("starts a fresh run when the attempt's checkpoint is already finished", async () => {
     const counts: Counts = { a: 0, slow: 0, c: 0 };
     const p = await process(tempDir(), counts, { hang: false });
@@ -305,10 +311,10 @@ describe("abandonJob", () => {
 });
 
 describe("buildJobWorkflow", () => {
-  it("only knows local mode in M5", () => {
+  it("knows local and label-only; merge waits for M8", () => {
     expect(() => buildJobWorkflow("merge")).toThrow("has no job workflow yet");
-    expect(() => buildJobWorkflow("label-only")).toThrow("no job workflow");
     expect(buildJobWorkflow("local").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "finish", "final"]);
+    expect(buildJobWorkflow("label-only").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "push", "pr", "sonar", "label", "final"]);
   });
 });
 

@@ -63,6 +63,21 @@ describe("runMain", () => {
     expect(existsSync(join(cwd, ".night", "journal.sqlite"))).toBe(true);
   });
 
+  it("wires label-only mode: the publish tools, gh and SonarQube ports, and --max-prs", async () => {
+    const { cwd, errors, env } = project();
+    expect(await runMain(["--mode", "label-only", "--max-prs", "1", "--once"], env)).toBe(0);
+    expect(errors).toEqual([]);
+    const log = readFileSync(join(cwd, "runs", "2026-12-19", "run.log"), "utf8");
+    expect(log).toContain("crew started (mode label-only, fixer tirion, tool journal explicit)");
+    expect(log).not.toContain(" · crash · ");
+  });
+
+  it("rejects a --max-prs that is not a whole number", async () => {
+    const { errors, env } = project();
+    expect(await runMain(["--max-prs", "lots"], env)).toBe(2);
+    expect(errors).toEqual(['config: --max-prs must be a whole number (got "lots")']);
+  });
+
   it("--scout-only boots, scans once through the injected ports, and stops cleanly", async () => {
     const ports = { fetch: sonarFetch({ fixable: [rawIssue("K1", "src/main/a.ts", 5)] }), runner: gitRunner(repoWith("src/main/a.ts")), provider: localModel(SAFE) };
     const { cwd, errors, env } = project({ ...ports, sonarToken: "secret-token" });

@@ -32,8 +32,10 @@ export type CrewContext = {
 
 /** What the job loop gives the crew once the context is open. */
 export type JobHooks = {
-  /** One pass of the job loop per crew turn. */
+  /** One pass of the job loop per crew turn: fills the free job slots and returns. */
   tick?: (ctx: CrewContext) => Promise<void>;
+  /** Waits for the jobs the loop has in flight; awaited once the loop stops, before the stores close. */
+  drain?: () => Promise<void>;
   /** Where the tool journal came from (`toolJournalSource`); written on the start line. */
   journalSource?: string;
   /** Logged right after the start line. */
@@ -241,6 +243,7 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
     recoverQueue(ctx);
     const scanned = await bootScan(deps, ctx);
     const reason = await finalReason(deps, ctx, scanned, deps.tick ?? hooks?.tick);
+    await hooks?.drain?.();
     logger.event("crew", undefined, "stop", `crew stopped (${reason})`, { reason });
     const night = endNight({ nightDir: config.nightDir, clock });
     return { exitCode: reason === "scan-failed" ? 1 : 0, reason, night };

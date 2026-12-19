@@ -16,7 +16,15 @@ import type { Job, JobPatch, JobState, JobStore } from "./state.ts";
 
 export type { Fixer, FixOutcome } from "./fixer-stub.ts";
 
-export const TOOL_NAMES = { worktree: "job_worktree", fix: "job_fix", finish: "job_finish" } as const;
+export const TOOL_NAMES = {
+  worktree: "job_worktree",
+  fix: "job_fix",
+  finish: "job_finish",
+  push: "job_push",
+  pr: "job_pr",
+  sonar: "job_sonar",
+  label: "job_label",
+} as const;
 export { RAW_DIFF_FILE };
 
 /** Everything the job tools reach for. Tests hand in fakes; the crew hands in the real ports. */
@@ -35,13 +43,20 @@ export type WorkflowDeps = {
   signal: AbortSignal;
 };
 
+/** The steps after `fix`, by mode: `local` stops before any push; `label-only` publishes and labels. */
+const TAIL_STEPS = {
+  local: ["finish"],
+  "label-only": ["push", "pr", "sonar", "label"],
+} as const;
+
 /**
- * The job's step graph. In `local` mode it ends at `LOCAL_DONE`; the push, PR, SonarQube and merge
- * steps of the other modes arrive in later milestones.
+ * The job's step graph. `local` ends at `LOCAL_DONE` (worktree, fix, finish); `label-only` ends at
+ * `LABELLED` (worktree, fix, push, pr, sonar, label). `merge` waits for M8's Skeptic and merge steps.
  */
 export function buildJobWorkflow(mode: Mode): AgentWorkflow {
-  if (mode !== "local") throw new Error(`mode ${mode} has no job workflow yet: its push, PR and merge steps are not built`);
+  if (mode === "merge") throw new Error("mode merge has no job workflow yet: its Skeptic and merge steps are not built");
   const key = { arguments: { key: "{{input.key}}" } };
+  const tail = TAIL_STEPS[mode];
   return defineWorkflow({
     id: "fix-job",
     name: "Fix job",
@@ -49,19 +64,19 @@ export function buildJobWorkflow(mode: Mode): AgentWorkflow {
       inputStep(),
       toolStep("worktree", TOOL_NAMES.worktree, key),
       toolStep("fix", TOOL_NAMES.fix, key),
-      toolStep("finish", TOOL_NAMES.finish, key),
-      outputStep("final", { inputFrom: "nodes.finish.content" }),
+      ...tail.map((name) => toolStep(name, TOOL_NAMES[name], key)),
+      outputStep("final", { inputFrom: `nodes.${tail[tail.length - 1]}.content` }),
     ],
   }).workflow;
 }
 
 // ---- helpers ---------------------------------------------------------------------------------
 
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function mustGet(deps: WorkflowDeps, key: string): Job {
+export function mustGet(deps: Pick<WorkflowDeps, "store">, key: string): Job {
   const job = deps.store.get(key);
   if (job === undefined) throw new Error(`unknown job ${key}`);
   return job;
@@ -100,12 +115,12 @@ function checksDirOf(deps: WorkflowDeps, job: Job): string {
   return checksDirFor(deps.config.nightDir, job.key, attemptOf(job));
 }
 
-function worktreeOf(deps: WorkflowDeps, job: Job): string {
+export function worktreeOf(deps: Pick<WorkflowDeps, "config">, job: Job): string {
   return worktreePath(deps.config.worktreeDir, job.number);
 }
 
 /** Sets the job's state on a step (a repeat is a no-op) and logs the change as an event named after the state. */
-function enter(deps: WorkflowDeps, key: string, state: JobState, msg: string, patch: JobPatch = {}): Job {
+export function enter(deps: WorkflowDeps, key: string, state: JobState, msg: string, patch: JobPatch = {}): Job {
   const job = mustGet(deps, key);
   if (reached(job, state)) return Object.keys(patch).length === 0 ? job : deps.store.patch(key, patch);
   const next = deps.store.setState(key, state, patch);
@@ -113,7 +128,7 @@ function enter(deps: WorkflowDeps, key: string, state: JobState, msg: string, pa
   return next;
 }
 
-function finished(job: Job): JsonObject {
+export function finished(job: Job): JsonObject {
   return { status: job.state, ...(job.reason === undefined ? {} : { reason: job.reason }) };
 }
 
@@ -134,8 +149,13 @@ async function saveDiff(deps: WorkflowDeps, job: Job): Promise<void> {
   }
 }
 
+/** Says in a log line that the job's PR, if it has one, stays open for a human (the Morning Report lists these). */
+function withPrNote(job: Job, reason: string): string {
+  return job.prNumber === undefined ? reason : `${reason} (PR #${job.prNumber} stays open)`;
+}
+
 /** Ends the job ABANDONED: diff saved, worktree removed (junction first, branch kept), then the state. */
-async function abandon(deps: WorkflowDeps, job: Job, reason: string): Promise<JsonObject> {
+export async function abandon(deps: WorkflowDeps, job: Job, reason: string): Promise<JsonObject> {
   await saveDiff(deps, job);
   try {
     await removeWorktree(deps.run, { targetDir: deps.config.targetDir, worktreeDir: deps.config.worktreeDir, jobNumber: job.number });
@@ -143,7 +163,7 @@ async function abandon(deps: WorkflowDeps, job: Job, reason: string): Promise<Js
     deps.logger.event("job", job.key, "cleanup", `could not remove the worktree: ${describeError(error)}`);
   }
   const ended = deps.store.setState(job.key, "ABANDONED", { reason });
-  deps.logger.event("job", job.key, "ABANDONED", reason);
+  deps.logger.event("job", job.key, "ABANDONED", withPrNote(job, reason));
   deps.lock.release(job.key);
   return finished(ended);
 }
@@ -196,8 +216,10 @@ async function worktreeStep(deps: WorkflowDeps, key: string): Promise<JsonObject
   // The "before" counts are taken once, on the untouched worktree.
   const baseCounts = job.baseCounts ?? (await beforeCounts(deps, job, info.path));
   const patch: JobPatch = { baseSha, branch, baseCounts };
-  enter(deps, key, "WORKTREE_READY", `worktree ready at ${info.path} on ${branch}, base ${baseSha.slice(0, 10)}`, patch);
-  return { status: "WORKTREE_READY", path: info.path, branch, baseSha };
+  // A remote retry reuses the worktree and keeps its state (RETRY): the fix step moves it on to FIXING.
+  if (job.state === "RETRY") deps.store.patch(key, patch);
+  else enter(deps, key, "WORKTREE_READY", `worktree ready at ${info.path} on ${branch}, base ${baseSha.slice(0, 10)}`, patch);
+  return { status: job.state === "RETRY" ? "RETRY" : "WORKTREE_READY", path: info.path, branch, baseSha };
 }
 
 async function fixStep(deps: WorkflowDeps, key: string): Promise<JsonObject> {
@@ -246,7 +268,7 @@ function finishStep(deps: WorkflowDeps, key: string): JsonObject {
 
 type KeyInput = { key: string };
 
-function jobTool(name: string, description: string, execute: (key: string) => Promise<JsonObject> | JsonObject): ToolDefinition {
+export function jobTool(name: string, description: string, execute: (key: string) => Promise<JsonObject> | JsonObject): ToolDefinition {
   // Every tool checks before it acts, so a killed one may run again on resume.
   return tool<KeyInput, JsonObject>({
     name,
