@@ -8,6 +8,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "night": "node src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage --passWithNoTests"
   },

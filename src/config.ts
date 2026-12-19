@@ -1,0 +1,292 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+
+export const MODES = ["local", "label-only", "merge"] as const;
+export const FIXERS = ["tirion", "stub"] as const;
+export const DEFAULT_CONFIG_PATH = "config/night.config.json";
+
+export type Mode = (typeof MODES)[number];
+export type FixerKind = (typeof FIXERS)[number];
+
+export type NightConfig = {
+  readonly mode: Mode;
+  readonly fixer: FixerKind;
+  /** Run one pass of the loop, then stop cleanly (`--once`). */
+  readonly once: boolean;
+  readonly repo: string;
+  readonly baseBranch: string;
+  readonly targetDir: string;
+  readonly worktreeDir: string;
+  readonly nightDir: string;
+  readonly runsDir: string;
+  readonly sonar: { readonly host: string; readonly organization: string; readonly project: string };
+  readonly allowlist: readonly string[];
+  readonly protectedPaths: readonly string[];
+  readonly maxPrsPerNight: number;
+  /** Fix attempts per issue (kept in the job store). */
+  readonly maxFixAttempts: number;
+  /** Queue attempts per item: a crash budget, separate from the fix attempts. */
+  readonly queueMaxAttempts: number;
+  readonly leaseVisibilityMs: number;
+  readonly leaseRenewMs: number;
+  readonly heartbeatMs: number;
+  readonly rescanMs: number;
+  readonly pollMs: number;
+  readonly breaker: { readonly threshold: number; readonly pauseMs: number };
+  readonly model: { readonly baseUrl: string; readonly model: string; readonly timeoutMs: number };
+  readonly tirion: {
+    readonly exe?: string;
+    readonly providerProfile: string;
+    readonly baseModel: string;
+    readonly numCtx: number;
+  };
+};
+
+/** Values from the command line. They replace the file's values before validation. */
+export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean };
+export type CliOptions = { configPath?: string; overrides: ConfigOverrides };
+
+type RawConfig = Record<string, unknown>;
+
+export class ConfigError extends Error {
+  readonly errors: readonly string[];
+
+  constructor(errors: readonly string[]) {
+    super(`invalid configuration:\n${errors.map((e) => ` - ${e}`).join("\n")}`);
+    this.name = "ConfigError";
+    this.errors = errors;
+  }
+}
+
+function isRecord(value: unknown): value is RawConfig {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function lookup(raw: RawConfig, path: string): unknown {
+  let current: unknown = raw;
+  for (const part of path.split(".")) {
+    if (!isRecord(current)) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+function problem(value: unknown, expected: string): string {
+  return value === undefined ? "is missing" : `must be ${expected}`;
+}
+
+/** Reads typed fields from the raw JSON and remembers every bad one. */
+function createReader(raw: RawConfig) {
+  const errors: string[] = [];
+  const fail = (path: string, message: string): void => {
+    errors.push(`${path}: ${message}`);
+  };
+
+  function str(path: string): string {
+    const value = lookup(raw, path);
+    if (typeof value === "string" && value.trim() !== "") return value;
+    fail(path, problem(value, "a non-empty string"));
+    return "";
+  }
+
+  function optStr(path: string): string | undefined {
+    const value = lookup(raw, path);
+    if (value === undefined) return undefined;
+    return str(path);
+  }
+
+  function int(path: string, min: number): number {
+    const value = lookup(raw, path);
+    if (typeof value === "number" && Number.isInteger(value) && value >= min) return value;
+    fail(path, problem(value, `an integer >= ${min}`));
+    return min;
+  }
+
+  function strs(path: string): string[] {
+    const value = lookup(raw, path);
+    const ok =
+      Array.isArray(value) && value.every((v) => typeof v === "string" && v.trim() !== "");
+    if (ok) return value as string[];
+    fail(path, problem(value, "a list of non-empty strings"));
+    return [];
+  }
+
+  function oneOf<T extends string>(path: string, allowed: readonly T[]): T {
+    const value = lookup(raw, path);
+    const match = allowed.find((candidate) => candidate === value);
+    if (match !== undefined) return match;
+    fail(path, `${problem(value, `one of ${allowed.join(", ")}`)}${describe(value)}`);
+    return allowed[0];
+  }
+
+  return { errors, fail, str, optStr, int, strs, oneOf };
+}
+
+function describe(value: unknown): string {
+  return typeof value === "string" ? ` (got "${value}")` : "";
+}
+
+type Reader = ReturnType<typeof createReader>;
+
+function readTimings(r: Reader) {
+  return {
+    leaseVisibilityMs: r.int("leaseVisibilityMs", 1000),
+    leaseRenewMs: r.int("leaseRenewMs", 1000),
+    heartbeatMs: r.int("heartbeatMs", 1000),
+    rescanMs: r.int("rescanMs", 1000),
+    pollMs: r.int("pollMs", 1),
+  };
+}
+
+function readPaths(r: Reader, root: string) {
+  return {
+    targetDir: resolve(root, r.str("targetDir")),
+    worktreeDir: resolve(root, r.str("worktreeDir")),
+    nightDir: resolve(root, r.str("nightDir")),
+    runsDir: resolve(root, r.str("runsDir")),
+  };
+}
+
+function readServices(r: Reader) {
+  const exe = r.optStr("tirion.exe");
+  return {
+    sonar: {
+      host: r.str("sonar.host"),
+      organization: r.str("sonar.organization"),
+      project: r.str("sonar.project"),
+    },
+    breaker: { threshold: r.int("breaker.threshold", 1), pauseMs: r.int("breaker.pauseMs", 0) },
+    model: {
+      baseUrl: r.str("model.baseUrl"),
+      model: r.str("model.model"),
+      timeoutMs: r.int("model.timeoutMs", 1000),
+    },
+    tirion: {
+      ...(exe === undefined ? {} : { exe }),
+      providerProfile: r.str("tirion.providerProfile"),
+      baseModel: r.str("tirion.baseModel"),
+      numCtx: r.int("tirion.numCtx", 1),
+    },
+  };
+}
+
+function buildConfig(r: Reader, root: string, once: boolean): NightConfig {
+  return {
+    mode: r.oneOf("mode", MODES),
+    fixer: r.oneOf("fixer", FIXERS),
+    once,
+    repo: r.str("repo"),
+    baseBranch: r.str("baseBranch"),
+    ...readPaths(r, root),
+    allowlist: r.strs("allowlist"),
+    protectedPaths: r.strs("protectedPaths"),
+    maxPrsPerNight: r.int("maxPrsPerNight", 0),
+    maxFixAttempts: r.int("maxFixAttempts", 1),
+    queueMaxAttempts: r.int("queueMaxAttempts", 1),
+    ...readTimings(r),
+    ...readServices(r),
+  };
+}
+
+/** Checks that span fields. The stub fixer must never be able to push (amendment 5). */
+function crossChecks(merged: RawConfig, config: NightConfig, fieldsOk: boolean): string[] {
+  const errors: string[] = [];
+  if (merged["fixer"] === "stub" && merged["mode"] !== "local") {
+    errors.push(`fixer: "stub" is only allowed with mode "local" (got mode ${describeMode(merged["mode"])})`);
+  }
+  if (fieldsOk && config.leaseRenewMs >= config.leaseVisibilityMs) {
+    errors.push("leaseRenewMs: must be smaller than leaseVisibilityMs");
+  }
+  return errors;
+}
+
+function describeMode(mode: unknown): string {
+  return typeof mode === "string" ? `"${mode}"` : "missing";
+}
+
+function readJsonFile(path: string): RawConfig {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    throw new ConfigError([`cannot read ${path}: ${errorMessage(error)}`]);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new ConfigError([`${path} is not valid JSON: ${errorMessage(error)}`]);
+  }
+  if (!isRecord(parsed)) throw new ConfigError([`${path} must hold a JSON object`]);
+  return parsed;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function definedOverrides(overrides: ConfigOverrides): RawConfig {
+  const result: RawConfig = {};
+  if (overrides.mode !== undefined) result["mode"] = overrides.mode;
+  if (overrides.fixer !== undefined) result["fixer"] = overrides.fixer;
+  return result;
+}
+
+/**
+ * Reads and validates the config file. Relative paths resolve against `root`, which defaults to
+ * the folder that holds `config/`. Throws a ConfigError that lists every bad field.
+ */
+export function loadConfig(
+  path: string,
+  overrides: ConfigOverrides = {},
+  root: string = dirname(dirname(resolve(path))),
+): NightConfig {
+  const merged: RawConfig = { ...readJsonFile(path), ...definedOverrides(overrides) };
+  const reader = createReader(merged);
+  const config = buildConfig(reader, root, overrides.once === true);
+  const fieldsOk = reader.errors.length === 0;
+  const errors = [...reader.errors, ...crossChecks(merged, config, fieldsOk)];
+  if (errors.length > 0) throw new ConfigError(errors);
+  return config;
+}
+
+const VALUE_FLAGS: ReadonlyMap<string, "mode" | "fixer" | "configPath"> = new Map([
+  ["--mode", "mode"],
+  ["--fixer", "fixer"],
+  ["--config", "configPath"],
+]);
+
+function splitFlag(arg: string): [string, string | undefined] {
+  const eq = arg.indexOf("=");
+  if (!arg.startsWith("--") || eq < 0) return [arg, undefined];
+  return [arg.slice(0, eq), arg.slice(eq + 1)];
+}
+
+function takeValue(args: string[]): string | undefined {
+  const next = args[0];
+  if (next === undefined || next.startsWith("--")) return undefined;
+  return args.shift();
+}
+
+/** Turns `--mode local --once` style arguments into overrides. Lists every bad argument. */
+export function parseArgs(argv: readonly string[]): CliOptions {
+  const errors: string[] = [];
+  const found: { mode?: string; fixer?: string; configPath?: string; once?: boolean } = {};
+  const args = [...argv];
+  while (args.length > 0) {
+    const [name, inline] = splitFlag(args.shift() ?? "");
+    const key = VALUE_FLAGS.get(name);
+    if (name === "--once") {
+      found.once = true;
+    } else if (key === undefined) {
+      errors.push(`unknown argument: ${name}`);
+    } else {
+      const value = inline ?? takeValue(args);
+      if (value === undefined) errors.push(`${name} needs a value`);
+      else found[key] = value;
+    }
+  }
+  if (errors.length > 0) throw new ConfigError(errors);
+  const { configPath, ...overrides } = found;
+  return { ...(configPath === undefined ? {} : { configPath }), overrides };
+}

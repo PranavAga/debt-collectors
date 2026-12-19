@@ -1,0 +1,44 @@
+{
+  "mode": "local",
+  "fixer": "tirion",
+  "repo": "PranavAga/prl-citizen-frontend",
+  "baseBranch": "master",
+  "targetDir": "../target",
+  "worktreeDir": "../wt",
+  "nightDir": ".night",
+  "runsDir": "runs",
+  "sonar": {
+    "host": "https://sonarcloud.io",
+    "organization": "pranavaga",
+    "project": "PranavAga_prl-citizen-frontend"
+  },
+  "allowlist": [
+    "typescript:S7773",
+    "external_eslint_repo:prefer-template",
+    "external_eslint_repo:no-else-return",
+    "external_eslint_repo:@typescript-eslint/no-unnecessary-type-assertion"
+  ],
+  "protectedPaths": ["config/", "migrations/", "generated/", "test/", "src/test/"],
+  "maxPrsPerNight": 10,
+  "maxFixAttempts": 2,
+  "queueMaxAttempts": 6,
+  "leaseVisibilityMs": 300000,
+  "leaseRenewMs": 60000,
+  "heartbeatMs": 300000,
+  "rescanMs": 1800000,
+  "pollMs": 5000,
+  "breaker": {
+    "threshold": 3,
+    "pauseMs": 1800000
+  },
+  "model": {
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "model": "qwen3.5:9b-q4_K_M",
+    "timeoutMs": 900000
+  },
+  "tirion": {
+    "providerProfile": "ollama",
+    "baseModel": "qwen3.5:9b-q4_K_M",
+    "numCtx": 24576
+  }
+}

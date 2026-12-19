@@ -1,0 +1,62 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { localDate } from "../src/clock.ts";
+import { beginNight, endNight, readNight } from "../src/night.ts";
+import { EVENING, createFakeClock } from "./helpers/fakeClock.ts";
+import { tempDir } from "./helpers/project.ts";
+
+const HOUR = 3_600_000;
+
+describe("night continuity (amendment 6)", () => {
+  it("starts a night dated by its start, written to night.json", () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    const { night, resumed } = beginNight({ nightDir: dir, clock });
+    expect(resumed).toBe(false);
+    expect(night).toEqual({ date: "2026-12-19", startedAt: EVENING });
+    expect(JSON.parse(readFileSync(join(dir, "night.json"), "utf8"))).toEqual(night);
+  });
+
+  it("continues an unfinished night after a crash, past midnight, keeping its date", async () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    const first = beginNight({ nightDir: dir, clock });
+    await clock.advance(5 * HOUR);
+    expect(localDate(clock.now())).toBe("2026-12-20");
+    const second = beginNight({ nightDir: dir, clock });
+    expect(second.resumed).toBe(true);
+    expect(second.night).toEqual(first.night);
+    expect(second.night.date).toBe("2026-12-19");
+  });
+
+  it("starts a new night after a clean stop", async () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    beginNight({ nightDir: dir, clock });
+    await clock.advance(8 * HOUR);
+    const ended = endNight({ nightDir: dir, clock });
+    expect(ended.endedAt).toBe(clock.now());
+    await clock.advance(10 * HOUR);
+    const next = beginNight({ nightDir: dir, clock });
+    expect(next.resumed).toBe(false);
+    expect(next.night.date).toBe("2026-12-20");
+    expect(next.night.endedAt).toBeUndefined();
+  });
+
+  it("starts a new night when night.json is unreadable or malformed", () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    expect(readNight(dir)).toBeUndefined();
+    writeFileSync(join(dir, "night.json"), "{ nope");
+    expect(beginNight({ nightDir: dir, clock }).resumed).toBe(false);
+    writeFileSync(join(dir, "night.json"), '{"date": 5}');
+    expect(readNight(dir)).toBeUndefined();
+    writeFileSync(join(dir, "night.json"), "null");
+    expect(readNight(dir)).toBeUndefined();
+  });
+
+  it("cannot end a night that never began", () => {
+    expect(() => endNight({ nightDir: tempDir(), clock: createFakeClock() })).toThrow("no night to end");
+  });
+});

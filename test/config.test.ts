@@ -1,0 +1,173 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ConfigError, loadConfig, parseArgs } from "../src/config.ts";
+import { REAL_CONFIG, tempDir } from "./helpers/project.ts";
+
+type Json = Record<string, unknown>;
+
+/** Writes a copy of the real config, changed by `mutate`, and returns its path. */
+function configWith(mutate: (raw: Json) => void): { path: string; root: string } {
+  const root = tempDir();
+  const raw = JSON.parse(readFileSync(REAL_CONFIG, "utf8")) as Json;
+  mutate(raw);
+  mkdirSync(join(root, "config"));
+  const path = join(root, "config", "night.config.json");
+  writeFileSync(path, JSON.stringify(raw));
+  return { path, root };
+}
+
+function errorsOf(action: () => unknown): readonly string[] {
+  try {
+    action();
+  } catch (error) {
+    if (error instanceof ConfigError) return error.errors;
+    throw error;
+  }
+  throw new Error("expected a ConfigError");
+}
+
+describe("loadConfig", () => {
+  it("loads the shipped config and resolves paths against the root", () => {
+    const root = tempDir();
+    const config = loadConfig(REAL_CONFIG, {}, root);
+    expect(config.mode).toBe("local");
+    expect(config.once).toBe(false);
+    expect(config.nightDir).toBe(resolve(root, ".night"));
+    expect(config.targetDir).toBe(resolve(root, "../target"));
+    expect(config.allowlist).toContain("typescript:S7773");
+    expect(config.leaseVisibilityMs).toBe(5 * 60_000);
+    expect(config.leaseRenewMs).toBe(60_000);
+    expect(config.tirion.exe).toBeUndefined();
+  });
+
+  it("defaults the root to the folder that holds config/", () => {
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path).runsDir).toBe(resolve(root, "runs"));
+  });
+
+  it("keeps an optional tirion.exe", () => {
+    const { path, root } = configWith((raw) => {
+      (raw["tirion"] as Json)["exe"] = "C:\\tools\\tirion.exe";
+    });
+    expect(loadConfig(path, {}, root).tirion.exe).toBe("C:\\tools\\tirion.exe");
+  });
+
+  it("lists every missing field", () => {
+    const { path, root } = configWith((raw) => {
+      delete raw["repo"];
+      delete raw["allowlist"];
+      delete (raw["sonar"] as Json)["host"];
+      delete raw["leaseRenewMs"];
+    });
+    const errors = errorsOf(() => loadConfig(path, {}, root));
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        "repo: is missing",
+        "allowlist: is missing",
+        "sonar.host: is missing",
+        "leaseRenewMs: is missing",
+      ]),
+    );
+    expect(errors).toHaveLength(4);
+  });
+
+  it("lists every invalid field", () => {
+    const { path, root } = configWith((raw) => {
+      raw["mode"] = "yolo";
+      raw["pollMs"] = -3;
+      raw["maxPrsPerNight"] = 1.5;
+      raw["allowlist"] = ["ok", ""];
+      raw["tirion"] = { providerProfile: 7, baseModel: "m", numCtx: "big", exe: "" };
+    });
+    const errors = errorsOf(() => loadConfig(path, {}, root));
+    expect(errors).toContain('mode: must be one of local, label-only, merge (got "yolo")');
+    expect(errors).toContain("pollMs: must be an integer >= 1");
+    expect(errors).toContain("maxPrsPerNight: must be an integer >= 0");
+    expect(errors).toContain("allowlist: must be a list of non-empty strings");
+    expect(errors).toContain("tirion.providerProfile: must be a non-empty string");
+    expect(errors).toContain("tirion.numCtx: must be an integer >= 1");
+    expect(errors).toContain("tirion.exe: must be a non-empty string");
+  });
+
+  it("applies the CLI overrides before validating", () => {
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path, { mode: "label-only" }, root).mode).toBe("label-only");
+    expect(loadConfig(path, { once: true }, root).once).toBe(true);
+    const errors = errorsOf(() => loadConfig(path, { mode: "chaos" }, root));
+    expect(errors[0]).toContain('mode: must be one of');
+  });
+
+  it("refuses the stub fixer unless the mode is local (amendment 5)", () => {
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path, { fixer: "stub", mode: "local" }, root).fixer).toBe("stub");
+    for (const mode of ["merge", "label-only"]) {
+      const errors = errorsOf(() => loadConfig(path, { fixer: "stub", mode }, root));
+      expect(errors).toEqual([`fixer: "stub" is only allowed with mode "local" (got mode "${mode}")`]);
+    }
+  });
+
+  it("refuses the stub fixer when the file's own mode is not local", () => {
+    const { path, root } = configWith((raw) => {
+      raw["mode"] = "merge";
+      raw["fixer"] = "stub";
+    });
+    expect(errorsOf(() => loadConfig(path, {}, root))).toHaveLength(1);
+  });
+
+  it("reports an unknown fixer and a stub with a missing mode", () => {
+    const { path, root } = configWith((raw) => {
+      delete raw["mode"];
+      raw["fixer"] = "stub";
+    });
+    const errors = errorsOf(() => loadConfig(path, {}, root));
+    expect(errors).toContain("mode: is missing");
+    expect(errors).toContain('fixer: "stub" is only allowed with mode "local" (got mode missing)');
+    const bad = configWith((raw) => {
+      raw["fixer"] = 3;
+    });
+    expect(errorsOf(() => loadConfig(bad.path, {}, bad.root))).toEqual(["fixer: must be one of tirion, stub"]);
+  });
+
+  it("requires the lease renewal to be shorter than the lease", () => {
+    const { path, root } = configWith((raw) => {
+      raw["leaseRenewMs"] = 300_000;
+    });
+    expect(errorsOf(() => loadConfig(path, {}, root))).toEqual(["leaseRenewMs: must be smaller than leaseVisibilityMs"]);
+  });
+
+  it("reports unreadable, unparsable and non-object files", () => {
+    const root = tempDir();
+    expect(errorsOf(() => loadConfig(join(root, "nope.json"), {}, root))[0]).toContain("cannot read");
+    const bad = join(root, "bad.json");
+    writeFileSync(bad, "{ not json");
+    expect(errorsOf(() => loadConfig(bad, {}, root))[0]).toContain("is not valid JSON");
+    const list = join(root, "list.json");
+    writeFileSync(list, "[]");
+    expect(errorsOf(() => loadConfig(list, {}, root))[0]).toContain("must hold a JSON object");
+  });
+
+  it("puts every error in the error message", () => {
+    const error = new ConfigError(["a: is missing", "b: is wrong"]);
+    expect(error.message).toBe("invalid configuration:\n - a: is missing\n - b: is wrong");
+  });
+});
+
+describe("parseArgs", () => {
+  it("reads flags with separate and inline values", () => {
+    expect(parseArgs(["--mode", "local", "--once"])).toEqual({ overrides: { mode: "local", once: true } });
+    expect(parseArgs(["--mode=merge", "--fixer=stub", "--config", "x.json"])).toEqual({
+      configPath: "x.json",
+      overrides: { mode: "merge", fixer: "stub" },
+    });
+  });
+
+  it("returns empty overrides for no arguments", () => {
+    expect(parseArgs([])).toEqual({ overrides: {} });
+  });
+
+  it("lists every bad argument", () => {
+    const errors = errorsOf(() => parseArgs(["--bogus", "--mode", "--fixer", "stub", "stray", "--config"]));
+    expect(errors).toEqual(["unknown argument: --bogus", "--mode needs a value", "unknown argument: stray", "--config needs a value"]);
+  });
+});
