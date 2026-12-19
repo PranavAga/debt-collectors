@@ -6,6 +6,7 @@ import { startCrew } from "../src/crew.ts";
 import { createJobLoop } from "../src/jobs.ts";
 import { createOwnedLock } from "../src/mutex.ts";
 import type { OwnedLock } from "../src/mutex.ts";
+import { INDETERMINATE_MARKER } from "../src/runner.ts";
 import type { JobRunner } from "../src/runner.ts";
 import { JOB_STATES } from "../src/state.ts";
 import type { Job, JobState } from "../src/state.ts";
@@ -407,7 +408,7 @@ describe("startCrew", () => {
       ...s.deps,
       tick: async (ctx) => {
         ctx.store.upsert(ISSUE);
-        for (const state of ["TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"] as const) {
+        for (const state of ["TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "LOCAL_DONE"] as const) {
           ctx.store.setState(ISSUE.key, state);
         }
         ctx.ledger.enqueue(ISSUE.key, {});
@@ -515,11 +516,12 @@ type Fake = {
   lock: OwnedLock;
   /** Replaces the default cleanup (which ends the job ABANDONED and logs the event, as the workflow's does). */
   abandon?: (key: string, reason: string) => Promise<Job>;
+  resolveIndeterminate?: (key: string) => Promise<Job | undefined>;
 };
 
 const abandoned: Array<[string, string]> = [];
 
-const CHAIN: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"];
+const CHAIN: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "LOCAL_DONE"];
 
 /** Moves the job through the states a real run would, ending in `last`. */
 function walk(ctx: CrewContext, key: string, last: JobState, reason?: string): void {
@@ -560,7 +562,7 @@ function loopCrew(s: Setup, ctxHook: (ctx: CrewContext) => Fake, extra: Partial<
           ctx.logger.event("job", key, "ABANDONED", reason);
           return ctx.store.setState(key, "ABANDONED", { reason });
         });
-      const loop = createJobLoop({ runner: fake.runner, lock: fake.lock, abandon });
+      const loop = createJobLoop({ runner: fake.runner, lock: fake.lock, abandon, ...(fake.resolveIndeterminate === undefined ? {} : { resolveIndeterminate: fake.resolveIndeterminate }) });
       return { tick: loop.tick, drain: loop.drain, journalSource: "explicit" };
     },
     ...extra,
@@ -849,7 +851,7 @@ function gate(): { opened: Promise<void>; open: () => void } {
 
 /** Walks a job through the label-only states, from wherever it is, to `last`. */
 function publishWalk(ctx: CrewContext, key: string, last: JobState): void {
-  const path: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED"];
+  const path: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED"];
   for (const state of path.slice(0, path.indexOf(last) + 1)) {
     const at = ctx.store.get(key)?.state ?? "TRIAGED";
     // A job in RETRY goes straight to FIXING: its worktree is reused and its state left alone.
@@ -1135,5 +1137,129 @@ describe("the pipelined job loop", () => {
       return fakeRunner(() => output("succeeded"));
     });
     expect(events(again).map((e) => e.msg)).toContain("could not lease a job: db locked");
+  });
+});
+
+// ---- jobs in flight while the crew drains (the M7 review bug) --------------------------------
+
+function longJob(s: Setup, hold: ReturnType<typeof gate>) {
+  return loopCrew(s, (ctx) => {
+    seed(ctx, "K1");
+    return fakeRunner(async (job) => {
+      await hold.opened;
+      walk(ctx, job.key, "LOCAL_DONE");
+      return output("succeeded");
+    });
+  });
+}
+
+function heartbeats(s: Setup): number {
+  return events(s).filter((e) => e.step === "heartbeat").length;
+}
+
+describe("the drain keeps the timers running", () => {
+  it("--once: a job that outlives the lease still settles ok, and the heartbeat goes on while it runs", async () => {
+    const s = setup({ once: true });
+    const hold = gate();
+    const done = longJob(s, hold);
+    await pause();
+    // The loop has returned (--once), so the crew is draining: 7 minutes pass, more than leaseVisibilityMs (5).
+    for (let minute = 0; minute < 7; minute += 1) await s.clock.advance(MIN);
+    expect(heartbeats(s)).toBeGreaterThanOrEqual(1);
+    hold.open();
+    expect(await done).toMatchObject({ exitCode: 0, reason: "once" });
+    expect(events(s).filter((e) => e.step === "settle" || e.step === "lease-lost")).toEqual([]);
+    expect(newLedger(s.config.nightDir, s.clock).items("done").map((i) => i.key)).toEqual(["K1"]);
+    expect(s.clock.pending()).toBe(0); // the timers stopped once the drain was over
+  });
+
+  it("STOP with a job in flight: the job settles ok past the lease, and the heartbeat goes on", async () => {
+    const s = setup();
+    const hold = gate();
+    const done = longJob(s, hold);
+    await pause();
+    touchStop(s);
+    await s.clock.advance(s.config.pollMs); // the loop wakes, sees STOP and starts draining
+    const before = heartbeats(s);
+    for (let minute = 0; minute < 11; minute += 1) await s.clock.advance(MIN);
+    expect(heartbeats(s)).toBeGreaterThan(before);
+    hold.open();
+    expect(await done).toMatchObject({ reason: "stop-file" });
+    expect(events(s).filter((e) => e.step === "settle" || e.step === "lease-lost")).toEqual([]);
+    expect(newLedger(s.config.nightDir, s.clock).items("done").map((i) => i.key)).toEqual(["K1"]);
+  });
+
+  it("an abort interrupts the jobs in flight, and the drain ends", async () => {
+    const s = setup();
+    const hold = gate();
+    const done = longJob(s, hold);
+    await pause();
+    s.abort.abort();
+    hold.open();
+    expect(await done).toMatchObject({ reason: "signal" });
+  });
+});
+
+describe("the master watch timer", () => {
+  it("runs every masterWatchMs in merge mode", async () => {
+    const s = setup({ mode: "merge" });
+    let calls = 0;
+    const running = startCrew({ ...s.deps, masterWatch: () => { calls += 1; return Promise.resolve(); } });
+    await pause();
+    await s.clock.advance(2 * MIN);
+    expect(calls).toBe(1);
+    await s.clock.advance(2 * MIN);
+    expect(calls).toBe(2);
+    s.abort.abort();
+    await running;
+  });
+
+  it("never runs outside merge mode, and a failing watch is logged, not fatal", async () => {
+    const local = setup();
+    let calls = 0;
+    const running = startCrew({ ...local.deps, masterWatch: () => { calls += 1; return Promise.resolve(); } });
+    await pause();
+    await local.clock.advance(5 * MIN);
+    expect(calls).toBe(0);
+    local.abort.abort();
+    await running;
+    const merge = setup({ mode: "merge" });
+    const failing = startCrew({ ...merge.deps, masterWatch: () => Promise.reject(new Error("gh is down")) });
+    await pause();
+    await merge.clock.advance(2 * MIN);
+    merge.abort.abort();
+    expect(await failing).toMatchObject({ exitCode: 0 });
+    expect(events(merge).map((e) => e.msg)).toContain("failed: gh is down");
+  });
+});
+
+describe("a refused resume of the merge", () => {
+  const indeterminate = output("failed", `tool job_merge ${INDETERMINATE_MARKER}`);
+
+  it("is handed to resolveIndeterminate, and the job it ends settles the queue", async () => {
+    const s = setup({ once: true });
+    const resolved: string[] = [];
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return {
+        ...fakeRunner(() => indeterminate),
+        resolveIndeterminate: (key) => {
+          resolved.push(key);
+          return Promise.resolve(ctx.store.setState(key, "ABANDONED", { reason: "pr-closed" }));
+        },
+      };
+    });
+    expect(resolved).toEqual(["K1"]);
+    expect(abandoned).toEqual([]);
+    expect(newLedger(s.config.nightDir, s.clock).items("failed").map((i) => i.key)).toEqual(["K1"]);
+  });
+
+  it("falls back to the ordinary abandon when the job never reached a merge", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return { ...fakeRunner(() => indeterminate), resolveIndeterminate: () => Promise.resolve(undefined) };
+    });
+    expect(abandoned).toEqual([["K1", "a step's external effect is indeterminate: tool job_merge is started; its external effect is indeterminate"]]);
   });
 });

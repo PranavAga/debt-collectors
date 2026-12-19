@@ -112,7 +112,8 @@ async function pushStep(deps: PublishDeps, key: string): Promise<JsonObject> {
   const job = mustGet(deps, key);
   if (isTerminal(job.state)) return finished(job);
   if (reached(job, "PUSHED")) return { status: job.state, resumed: true };
-  if (!reached(job, "TESTED")) throw new Error(`job ${key} has not passed its local checks (state ${job.state})`);
+  // Amendment 10: nothing is pushed before the Skeptic has reviewed the fix.
+  if (!reached(job, "REVIEWED")) throw new Error(`job ${key} has not passed its local checks and the Skeptic (state ${job.state})`);
   const branch = assertOurBranch(deps.config.branchPrefix, job.branch);
   const wt = worktreeOf(deps, job);
   const head = await headSha(deps.run, wt);
@@ -273,7 +274,7 @@ async function sonarStep(deps: PublishDeps, key: string): Promise<JsonObject> {
 // ---- label -------------------------------------------------------------------------------------
 
 /** Removes the worktree (junction first); the branch stays, locally and on the remote. A failure is logged, not fatal. */
-async function dropWorktree(deps: PublishDeps, job: Job): Promise<void> {
+export async function dropWorktree(deps: PublishDeps, job: Job): Promise<void> {
   try {
     await removeWorktree(deps.run, { targetDir: deps.config.targetDir, worktreeDir: deps.config.worktreeDir, jobNumber: job.number });
   } catch (error) {
@@ -281,7 +282,7 @@ async function dropWorktree(deps: PublishDeps, job: Job): Promise<void> {
   }
 }
 
-async function labelStep(deps: PublishDeps, key: string): Promise<JsonObject> {
+export async function labelStep(deps: PublishDeps, key: string): Promise<JsonObject> {
   const job = mustGet(deps, key);
   if (isTerminal(job.state)) return finished(job);
   if (job.state === "RETRY") return { status: "RETRY", outcome: "retry" };

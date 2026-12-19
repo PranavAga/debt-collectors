@@ -22,6 +22,9 @@ export const RAW_DIFF_FILE = "raw.diff";
 /** The error lines that rejected an attempt: the durable copy of the next attempt's feedback. */
 export const ERRORS_FILE = "errors.txt";
 
+/** Who made the diff, so the tree can refuse a gate that shares its lineage (the Skeptic's is `skeptic`). */
+export const FIXER_PRODUCER = { id: "fixer", lineage: ["fixer"] } as const;
+
 const NODE = "node";
 const PRETTIER_BIN = "node_modules/prettier/bin/prettier.cjs";
 const PRETTIER_TIMEOUT_MS = 120_000;
@@ -228,11 +231,11 @@ function finishAttempt(round: Round, attempt: number, outcome: FixOutcome): Solv
   const { deps, key } = round;
   round.current = { attempt, outcome };
   if (outcome.status === "failed") {
-    return { output: { status: "failed", attempt, detail: outcome.detail ?? "the Fixer reported failure" } };
+    return { output: { status: "failed", attempt, detail: outcome.detail ?? "the Fixer reported failure" }, producer: FIXER_PRODUCER };
   }
   writeFileSync(join(checksDirFor(deps.config.nightDir, key, attempt), RAW_DIFF_FILE), outcome.rawDiff);
   deps.enter("FIXED", `fix attempt ${attempt} finished`);
-  return { output: { status: "done", attempt } };
+  return { output: { status: "done", attempt }, producer: FIXER_PRODUCER };
 }
 
 /** The crash came during `certify`: no Tirion, no reset; the saved raw diff goes back to the checks. */
@@ -242,7 +245,7 @@ function recertify(round: Round, job: Job): SolveResult {
   const rawDiff = existsSync(path) ? readFileSync(path, "utf8") : "";
   round.current = { attempt: job.attempt, outcome: { status: "done", rawDiff } };
   deps.logger.event("job", job.key, "recertify", `attempt ${job.attempt} was fixed before the restart; running its checks again`);
-  return { output: { status: "done", attempt: job.attempt } };
+  return { output: { status: "done", attempt: job.attempt }, producer: FIXER_PRODUCER };
 }
 
 async function solve(round: Round, feedback: string | undefined): Promise<SolveResult> {

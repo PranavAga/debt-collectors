@@ -296,7 +296,7 @@ type RigOptions = {
 /** A job K1 in CLAIMED, the whole label-only workflow on a real Omega runner, and every port faked. */
 async function rig(options: RigOptions = {}) {
   const root = options.dir ?? tempDir();
-  const config: NightConfig = { ...tempConfig(options.overrides ?? {}, root), worktreeDir: join(root, "wt"), targetDir: join(root, "target") };
+  const config: NightConfig = { ...tempConfig(options.overrides ?? {}, root), fixer: "stub", worktreeDir: join(root, "wt"), targetDir: join(root, "target") };
   const world = options.world ?? newWorld();
   const run = gitWorld(config, world);
   const clock = createFakeClock();
@@ -363,7 +363,7 @@ async function rig(options: RigOptions = {}) {
   return { config, world, run, store, abort, lock, go, events, step, sleeps, deps, root, seen, checkpoints };
 }
 
-const CLIMB: readonly JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED"];
+const CLIMB: readonly JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED"];
 
 /** Puts K1 at `target` on the main path, with the fields the earlier steps would have stored. */
 function climb(t: Rig, target: JobState, patch: JobPatch = {}): void {
@@ -380,7 +380,7 @@ function messages(t: Rig, step: string): string[] {
 describe("the push step", () => {
   it("is a no-op when the remote branch is already at HEAD, and logs the remote SHA", async () => {
     const t = await rig();
-    climb(t, "TESTED");
+    climb(t, "REVIEWED");
     t.world.remote = t.world.head;
     expect(await t.step("job_push")).toMatchObject({ status: "PUSHED", pushed: false });
     expect(t.world.calls.some((line) => line.startsWith("git push"))).toBe(false);
@@ -390,7 +390,7 @@ describe("the push step", () => {
 
   it("pushes a branch the remote does not have yet with an empty lease, and a rerun pushes nothing again", async () => {
     const t = await rig();
-    climb(t, "TESTED");
+    climb(t, "REVIEWED");
     expect(await t.step("job_push")).toMatchObject({ pushed: true });
     expect(t.world.pushes).toEqual([`git push --force-with-lease=refs/heads/${BRANCH}: origin HEAD:refs/heads/${BRANCH}`]);
     // A rerun after the step finished is skipped; one after a kill (pushed, PUSHED not yet stored) sees the remote at HEAD.
@@ -400,7 +400,7 @@ describe("the push step", () => {
 
   it("pushes a new commit with a lease on the SHA the remote holds, logging it before and after", async () => {
     const t = await rig();
-    climb(t, "TESTED");
+    climb(t, "REVIEWED");
     t.world.remote = "oldsha00001";
     expect(await t.step("job_push")).toMatchObject({ pushed: true, sha: "head000001" });
     expect(t.world.pushes).toEqual([`git push --force-with-lease=refs/heads/${BRANCH}:oldsha00001 origin HEAD:refs/heads/${BRANCH}`]);
@@ -412,7 +412,7 @@ describe("the push step", () => {
 
   it("refuses a branch outside the prefix, and a job that has not passed its checks", async () => {
     const t = await rig();
-    climb(t, "TESTED", { branch: "feature/x" });
+    climb(t, "REVIEWED", { branch: "feature/x" });
     await expect(t.step("job_push")).rejects.toThrow("refusing to push feature/x");
     t.store.patch("K1", { branch: undefined });
     expect(t.world.calls.some((line) => line.startsWith("git push"))).toBe(false);
@@ -422,14 +422,14 @@ describe("the push step", () => {
 
   it("fails when git refuses the push, and when the remote does not end at HEAD", async () => {
     const refused = await rig();
-    climb(refused, "TESTED");
+    climb(refused, "REVIEWED");
     refused.world.pushFails = true;
     await expect(refused.step("job_push")).rejects.toThrow("rejected");
     const lying = await rig();
-    climb(lying, "TESTED");
+    climb(lying, "REVIEWED");
     lying.world.pushLies = true;
     await expect(lying.step("job_push")).rejects.toThrow("pushed night/K1, but origin has nothing and HEAD is head000001");
-    expect(lying.store.get("K1")?.state).toBe("TESTED");
+    expect(lying.store.get("K1")?.state).toBe("REVIEWED");
   });
 });
 
@@ -475,7 +475,7 @@ describe("the pr step", () => {
 
   it("refuses to push-and-open for a branch outside the prefix, or a job not yet pushed", async () => {
     const t = await rig();
-    climb(t, "TESTED");
+    climb(t, "REVIEWED");
     await expect(t.step("job_pr")).rejects.toThrow("has not been pushed");
     const odd = await rig();
     climb(odd, "PUSHED", { branch: "other/x" });
@@ -735,7 +735,7 @@ describe("the label-only workflow", () => {
     const result = await t.go();
     expect(result.status).toBe("succeeded");
     expect(t.store.get("K1")).toMatchObject({ state: "LABELLED", attempt: 1, prNumber: PR });
-    expect(stateLog(t)).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED"]);
+    expect(stateLog(t)).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED"]);
     expect(t.world.created.map((c) => c.title)).toEqual([`Fix typescript:S7773 in ${FILE}`]);
     expect(t.world.pushes).toEqual([`git push --force-with-lease=refs/heads/${BRANCH}: origin HEAD:refs/heads/${BRANCH}`]);
     expect(t.world.labelled).toEqual([[PR, READY_LABEL]]);
@@ -767,8 +767,8 @@ describe("the label-only workflow", () => {
     expect(t.world.found).toBe(1);
     expect(t.world.calls.filter((line) => line.startsWith("git reset --hard base1"))).toHaveLength(2);
     expect(stateLog(t)).toEqual([
-      "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "RETRY",
-      "FIXING", "FIXED", "TESTED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED",
+      "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "RETRY",
+      "FIXING", "FIXED", "TESTED", "REVIEWED", "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "LABELLED",
     ]);
   });
 
@@ -786,11 +786,11 @@ describe("the label-only workflow", () => {
     expect(t.world.labelled).toEqual([]);
   });
 
-  it("a push refused by git fails the run and leaves the job at TESTED for the loop to abandon", async () => {
+  it("a push refused by git fails the run and leaves the job at REVIEWED for the loop to abandon", async () => {
     const t = await rig();
     t.world.pushFails = true;
     const result = await t.go();
     expect(result.status).toBe("failed");
-    expect(t.store.get("K1")?.state).toBe("TESTED");
+    expect(t.store.get("K1")?.state).toBe("REVIEWED");
   });
 });

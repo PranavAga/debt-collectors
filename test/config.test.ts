@@ -124,6 +124,22 @@ describe("loadConfig", () => {
     ]);
   });
 
+  it("reads masterWatchMs, which defaults to 120 000 when the file does not name it", () => {
+    const { path, root } = configWith((raw) => {
+      delete raw["masterWatchMs"];
+    });
+    expect(loadConfig(path, {}, root).masterWatchMs).toBe(120_000);
+    expect(loadConfig(REAL_CONFIG, {}, root).masterWatchMs).toBe(120_000);
+    const set = configWith((raw) => {
+      raw["masterWatchMs"] = 5000;
+    });
+    expect(loadConfig(set.path, {}, set.root).masterWatchMs).toBe(5000);
+    const bad = configWith((raw) => {
+      raw["masterWatchMs"] = 10;
+    });
+    expect(errorsOf(() => loadConfig(bad.path, {}, bad.root))).toEqual(["masterWatchMs: must be an integer >= 1000"]);
+  });
+
   it("keeps an optional tirion.exe", () => {
     const { path, root } = configWith((raw) => {
       (raw["tirion"] as Json)["exe"] = "C:\\tools\\tirion.exe";

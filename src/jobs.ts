@@ -18,6 +18,11 @@ export type JobLoopPorts = {
   lock: OwnedLock;
   /** Ends a job ABANDONED through the workflow's own cleanup (diff saved, worktree removed, event logged). */
   abandon: (key: string, reason: string) => Promise<Job>;
+  /**
+   * Settles a job whose resume was refused because a non-idempotent step (the merge) was killed mid-run:
+   * it looks at the real state and ends the job. `undefined` means it is not that kind of job.
+   */
+  resolveIndeterminate?: (key: string) => Promise<Job | undefined>;
 };
 
 /** The job loop: `tick` fills the free slots and returns at once; `drain` waits for every job in flight. */
@@ -76,6 +81,10 @@ async function settleFailedRun(ctx: CrewContext, ports: JobLoopPorts, result: Ag
     ctx.logger.event("crew", after.key, "incident", unreachable);
     ctx.jobEnded(after.key, "ABANDONED");
     return undefined;
+  }
+  if (isIndeterminate(result) && ports.resolveIndeterminate !== undefined) {
+    const resolved = await ports.resolveIndeterminate(after.key);
+    if (resolved !== undefined) return resolved;
   }
   const why = isIndeterminate(result) ? "a step's external effect is indeterminate" : (result.statusReason ?? "the workflow failed");
   const detail = result.steps.find((step) => step.error !== undefined)?.error;

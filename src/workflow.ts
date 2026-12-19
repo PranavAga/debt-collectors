@@ -11,8 +11,10 @@ import { branchFor, commitFiles, diff, ensureJunction, ensureWorktree, removeWor
 import type { Logger } from "./log.ts";
 import type { OwnedLock } from "./mutex.ts";
 import type { CommandRunner } from "./proc.ts";
+import { skippedRecord } from "./skeptic.ts";
+import type { Skeptic, SkepticFactory } from "./skeptic.ts";
 import { isTerminal } from "./state.ts";
-import type { Job, JobPatch, JobState, JobStore } from "./state.ts";
+import type { Job, JobPatch, JobState, JobStore, SkepticRecord } from "./state.ts";
 
 export type { Fixer, FixOutcome } from "./fixer-stub.ts";
 
@@ -24,6 +26,7 @@ export const TOOL_NAMES = {
   pr: "job_pr",
   sonar: "job_sonar",
   label: "job_label",
+  merge: "job_merge",
 } as const;
 export { RAW_DIFF_FILE };
 
@@ -31,7 +34,7 @@ export { RAW_DIFF_FILE };
 export type WorkflowDeps = {
   config: Pick<
     NightConfig,
-    "targetDir" | "worktreeDir" | "nightDir" | "baseBranch" | "branchPrefix" | "maxAddedLines" | "allowlist" | "maxFixAttempts" | "commitAuthor"
+    "targetDir" | "worktreeDir" | "nightDir" | "baseBranch" | "branchPrefix" | "maxAddedLines" | "allowlist" | "maxFixAttempts" | "commitAuthor" | "fixer"
   >;
   store: JobStore;
   logger: Logger;
@@ -41,20 +44,26 @@ export type WorkflowDeps = {
   lock: OwnedLock;
   /** The crew's abort signal (Ctrl+C, SIGTERM). */
   signal: AbortSignal;
+  /**
+   * Builds the Skeptic for one fix (a deny-only `gate` hook on the fix's task tree). Every Fixer but the
+   * stub needs it: a fix with no Skeptic wired is refused, never pushed unreviewed (amendment 10).
+   */
+  skeptic?: SkepticFactory;
 };
 
-/** The steps after `fix`, by mode: `local` stops before any push; `label-only` publishes and labels. */
+/** The steps after `fix`, by mode: `local` stops before any push; `label-only` publishes and labels; `merge` publishes and merges. */
 const TAIL_STEPS = {
   local: ["finish"],
   "label-only": ["push", "pr", "sonar", "label"],
+  merge: ["push", "pr", "sonar", "merge"],
 } as const;
 
 /**
  * The job's step graph. `local` ends at `LOCAL_DONE` (worktree, fix, finish); `label-only` ends at
- * `LABELLED` (worktree, fix, push, pr, sonar, label). `merge` waits for M8's Skeptic and merge steps.
+ * `LABELLED` (worktree, fix, push, pr, sonar, label); `merge` ends at `MERGED` (worktree, fix, push, pr,
+ * sonar, merge). The Skeptic is not a step: it is a hook inside `fix`, before anything is pushed.
  */
 export function buildJobWorkflow(mode: Mode): AgentWorkflow {
-  if (mode === "merge") throw new Error("mode merge has no job workflow yet: its Skeptic and merge steps are not built");
   const key = { arguments: { key: "{{input.key}}" } };
   const tail = TAIL_STEPS[mode];
   return defineWorkflow({
@@ -92,11 +101,11 @@ export const MAIN_PATH: readonly JobState[] = [
   "FIXING",
   "FIXED",
   "TESTED",
+  "REVIEWED",
   "PUSHED",
   "PR_OPEN",
   "SONAR_PENDING",
   "GATE_PASSED",
-  "REVIEWED",
   "MERGED",
 ];
 
@@ -225,7 +234,9 @@ async function worktreeStep(deps: WorkflowDeps, key: string): Promise<JsonObject
 async function fixStep(deps: WorkflowDeps, key: string): Promise<JsonObject> {
   const job = mustGet(deps, key);
   if (isTerminal(job.state)) return finished(job);
-  if (reached(job, "TESTED")) return { status: job.state, resumed: true };
+  // Killed between TESTED and REVIEWED: the verdict was stored with TESTED, so the review is finished from it.
+  if (job.state === "TESTED") return review(deps, job);
+  if (reached(job, "REVIEWED")) return { status: job.state, resumed: true };
   if (job.baseSha === undefined) throw new Error(`job ${key} has no baseSha`);
   if (!(await deps.lock.acquire(key, deps.signal))) throw new FixerAbortedError();
   try {
@@ -239,9 +250,46 @@ function commitMessage(job: Job): string {
   return `Fix ${job.rule} in ${job.file} (SonarQube ${job.key})`;
 }
 
-/** Both attempts and their checks, under the Fixer lock; a verified fix is committed, anything else abandons the job. */
+/** The stub Fixer skips the Skeptic (its patch is textbook and can never be pushed); every other Fixer needs one. */
+function skepticFor(deps: WorkflowDeps, job: Job): Skeptic | undefined {
+  if (deps.config.fixer === "stub") {
+    deps.logger.event("skeptic", job.key, "skipped", "skeptic skipped: stub fixer");
+    return undefined;
+  }
+  if (deps.skeptic === undefined) throw new Error(`job ${job.key}: no Skeptic is wired for the ${deps.config.fixer} Fixer; refusing to fix unreviewed`);
+  return deps.skeptic(job);
+}
+
+/** A fix that was not verified ends the job; the Skeptic's own words are the reason when it was the one that said no. */
+async function abandonUnverified(deps: WorkflowDeps, key: string, reason: string, skeptic: Skeptic | undefined): Promise<JsonObject> {
+  const verdict = skeptic?.outcome();
+  if (verdict?.verdict === "deny") deps.store.patch(key, { skeptic: verdict });
+  const why = verdict?.verdict === "deny" ? `skeptic: ${verdict.reason}` : reason;
+  return abandon(deps, mustGet(deps, key), why);
+}
+
+/** The record the Skeptic left, or a fail-closed refusal: a verified tree without an `allow` is never trusted. */
+function allowedRecord(skeptic: Skeptic | undefined): SkepticRecord | undefined {
+  if (skeptic === undefined) return skippedRecord();
+  const record = skeptic.outcome();
+  return record?.verdict === "allow" ? record : undefined;
+}
+
+/** TESTED to REVIEWED, from the verdict stored on the job. No verdict, or a deny, ends the job. */
+async function review(deps: WorkflowDeps, job: Job): Promise<JsonObject> {
+  const record = job.skeptic;
+  if (record === undefined || record.verdict === "deny") {
+    return abandon(deps, job, `skeptic: ${record?.reason ?? "no verdict recorded"}`);
+  }
+  const note = record.verdict === "skipped" ? "the Skeptic was skipped (stub fixer)" : `the Skeptic found no behaviour change (${record.reason})`;
+  enter(deps, job.key, "REVIEWED", note);
+  return { status: "REVIEWED", attempt: job.attempt, skeptic: record.verdict };
+}
+
+/** Both attempts and their checks, under the Fixer lock; a verified, reviewed fix is committed, anything else abandons the job. */
 async function fixAndCommit(deps: WorkflowDeps, job: Job): Promise<JsonObject> {
   const { key } = job;
+  const skeptic = skepticFor(deps, job);
   const result = await fixWithRetry(job, {
     config: deps.config,
     store: deps.store,
@@ -250,17 +298,20 @@ async function fixAndCommit(deps: WorkflowDeps, job: Job): Promise<JsonObject> {
     fixer: deps.fixer,
     signal: deps.signal,
     enter: (state, msg, patch) => enter(deps, key, state, msg, patch),
-  });
+  }, skeptic === undefined ? undefined : [skeptic.hook]);
+  if (!result.verified) return abandonUnverified(deps, key, result.reason, skeptic);
+  const record = allowedRecord(skeptic);
+  if (record === undefined) return abandonUnverified(deps, key, "skeptic: no verdict", undefined);
   const checked = mustGet(deps, key);
-  if (!result.verified) return abandon(deps, checked, result.reason);
   const commit = await commitFiles(deps.run, worktreeOf(deps, checked), [checked.file], commitMessage(checked), deps.config.commitAuthor);
-  enter(deps, key, "TESTED", `local checks passed (${result.timings}); committed ${commit.sha.slice(0, 10)}`);
-  return { status: "TESTED", attempt: checked.attempt, sha: commit.sha };
+  enter(deps, key, "TESTED", `local checks passed (${result.timings}); committed ${commit.sha.slice(0, 10)}`, { skeptic: record });
+  return { ...(await review(deps, mustGet(deps, key))), sha: commit.sha };
 }
 
 function finishStep(deps: WorkflowDeps, key: string): JsonObject {
   const job = mustGet(deps, key);
   if (isTerminal(job.state)) return finished(job);
+  if (!reached(job, "REVIEWED")) throw new Error(`job ${key} has not been reviewed by the Skeptic (state ${job.state})`);
   const wt = worktreeOf(deps, job);
   enter(deps, key, "LOCAL_DONE", `local mode: stopped before any push; worktree ${wt} and branch ${job.branch ?? "?"} are kept`);
   return { status: "LOCAL_DONE", path: wt, branch: job.branch ?? "" };
@@ -268,13 +319,21 @@ function finishStep(deps: WorkflowDeps, key: string): JsonObject {
 
 type KeyInput = { key: string };
 
-export function jobTool(name: string, description: string, execute: (key: string) => Promise<JsonObject> | JsonObject): ToolDefinition {
-  // Every tool checks before it acts, so a killed one may run again on resume.
+/**
+ * A job tool. It is idempotent unless `options.idempotent` is false: every tool checks before it acts, so a
+ * killed one may run again on resume. The merge is the exception: a killed merge is never rerun blindly.
+ */
+export function jobTool(
+  name: string,
+  description: string,
+  execute: (key: string) => Promise<JsonObject> | JsonObject,
+  options: { idempotent?: boolean } = {},
+): ToolDefinition {
   return tool<KeyInput, JsonObject>({
     name,
     description,
     inputSchema: { key: "string" },
-    annotations: { idempotent: true },
+    annotations: { idempotent: options.idempotent ?? true },
     execute: ({ key }) => execute(key),
   }) as unknown as ToolDefinition;
 }

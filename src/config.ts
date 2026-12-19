@@ -5,6 +5,7 @@ export const MODES = ["local", "label-only", "merge"] as const;
 export const FIXERS = ["tirion", "stub"] as const;
 export const DEFAULT_CONFIG_PATH = "config/night.config.json";
 export const MIN_MODEL_TIMEOUT_MS = 900_000;
+export const DEFAULT_MASTER_WATCH_MS = 120_000;
 
 export type Mode = (typeof MODES)[number];
 export type FixerKind = (typeof FIXERS)[number];
@@ -50,6 +51,8 @@ export type NightConfig = {
   readonly leaseRenewMs: number;
   readonly heartbeatMs: number;
   readonly rescanMs: number;
+  /** How often the crew looks at the base branch's CI and gate (`merge` mode only). */
+  readonly masterWatchMs: number;
   readonly pollMs: number;
   /** How long the `sonar` step waits for a PR's checks and gate before it gives up (the PR stays open). */
   readonly sonarWaitMs: number;
@@ -136,6 +139,11 @@ function createReader(raw: RawConfig) {
     return min;
   }
 
+  /** Like `int`, but a missing value is `fallback`. */
+  function intOr(path: string, min: number, fallback: number): number {
+    return lookup(raw, path) === undefined ? fallback : int(path, min);
+  }
+
   function strs(path: string): string[] {
     const value = lookup(raw, path);
     const ok =
@@ -153,7 +161,7 @@ function createReader(raw: RawConfig) {
     return allowed[0];
   }
 
-  return { errors, fail, str, optStr, int, strs, oneOf };
+  return { errors, fail, str, optStr, int, intOr, strs, oneOf };
 }
 
 function describe(value: unknown): string {
@@ -168,6 +176,7 @@ function readTimings(r: Reader) {
     leaseRenewMs: r.int("leaseRenewMs", 1000),
     heartbeatMs: r.int("heartbeatMs", 1000),
     rescanMs: r.int("rescanMs", 1000),
+    masterWatchMs: r.intOr("masterWatchMs", 1000, DEFAULT_MASTER_WATCH_MS),
     pollMs: r.int("pollMs", 1),
     sonarWaitMs: r.int("sonarWaitMs", 1000),
     nightMaxMs: r.int("nightMaxMs", 1000),

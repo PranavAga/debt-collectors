@@ -11,11 +11,11 @@ export const JOB_STATES = [
   "FIXING",
   "FIXED",
   "TESTED",
+  "REVIEWED",
   "PUSHED",
   "PR_OPEN",
   "SONAR_PENDING",
   "GATE_PASSED",
-  "REVIEWED",
   "MERGED",
   "RETRY",
   "ABANDONED",
@@ -31,6 +31,11 @@ export type JobState = (typeof JOB_STATES)[number];
  * `LABELLED` is label-only mode's "the PR passed the gate and carries the label" (amendment 11).
  */
 export const TERMINAL_STATES: readonly JobState[] = ["MERGED", "ABANDONED", "SKIPPED", "LOCAL_DONE", "LABELLED"];
+
+/** What the Skeptic said about the job's diff. `skipped` is the stub Fixer, whose patch is never pushed. */
+export type SkepticRecord = { verdict: "allow" | "deny" | "skipped"; reason: string; ms: number };
+
+export type Closure = "closed" | "pending";
 
 export type Job = {
   /** The SonarQube issue key; also the queue's idempotency key. */
@@ -55,6 +60,14 @@ export type Job = {
   readonly baseCounts?: Readonly<Record<string, number>>;
   /** What SonarQube said about attempt 1 (one line per new issue or failed condition): the retry's feedback. */
   readonly remoteFeedback?: readonly string[];
+  /** The Skeptic's verdict on the committed fix (amendment 10: nothing is pushed without one). */
+  readonly skeptic?: SkepticRecord;
+  /** The squash commit GitHub made on the base branch. */
+  readonly mergeSha?: string;
+  /** The `master` watch saw a green run at or after `mergeSha`. */
+  readonly verifiedOnMaster?: boolean;
+  /** Whether SonarQube shows the issue closed after the merge was verified on master. */
+  readonly closure?: Closure;
   readonly createdAt: number;
   readonly updatedAt: number;
 };
@@ -77,6 +90,10 @@ export type JobPatch = Partial<
     | "timings"
     | "baseCounts"
     | "remoteFeedback"
+    | "skeptic"
+    | "mergeSha"
+    | "verifiedOnMaster"
+    | "closure"
   >
 >;
 
@@ -102,13 +119,13 @@ const FORWARD: Readonly<Record<JobState, readonly JobState[]>> = {
   WORKTREE_READY: ["FIXING"],
   FIXING: ["FIXED", "RETRY"],
   FIXED: ["TESTED", "RETRY"],
-  // The Skeptic gate runs before the push (amendment 4), so REVIEWED can follow TESTED.
-  TESTED: ["PUSHED", "REVIEWED", "LOCAL_DONE", "RETRY"],
-  REVIEWED: ["PUSHED", "MERGED", "RETRY"],
+  // Amendment 10: nothing is pushed, merged or ended LOCAL_DONE without the Skeptic's REVIEWED.
+  TESTED: ["REVIEWED", "RETRY"],
+  REVIEWED: ["PUSHED", "LOCAL_DONE", "RETRY"],
   PUSHED: ["PR_OPEN", "RETRY"],
   PR_OPEN: ["SONAR_PENDING", "RETRY"],
   SONAR_PENDING: ["GATE_PASSED", "RETRY"],
-  GATE_PASSED: ["REVIEWED", "MERGED", "LABELLED", "RETRY"],
+  GATE_PASSED: ["MERGED", "LABELLED", "RETRY"],
   RETRY: ["FIXING"],
   MERGED: [],
   ABANDONED: [],
@@ -147,6 +164,10 @@ const PATCH_COLUMNS = {
   timings: "timings",
   baseCounts: "base_counts",
   remoteFeedback: "remote_feedback",
+  skeptic: "skeptic",
+  mergeSha: "merge_sha",
+  verifiedOnMaster: "verified_on_master",
+  closure: "closure",
 } as const satisfies Record<keyof JobPatch, string>;
 
 const SCHEMA = `
@@ -167,6 +188,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   timings TEXT NOT NULL DEFAULT '{}',
   base_counts TEXT,
   remote_feedback TEXT,
+  skeptic TEXT,
+  merge_sha TEXT,
+  verified_on_master INTEGER,
+  closure TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -202,6 +227,10 @@ function rowToJob(row: Row): Job {
   const reason = optText(row, "reason");
   const baseCounts = optText(row, "base_counts");
   const remoteFeedback = optText(row, "remote_feedback");
+  const skeptic = optText(row, "skeptic");
+  const mergeSha = optText(row, "merge_sha");
+  const verified = optInt(row, "verified_on_master");
+  const closure = optText(row, "closure");
   return {
     key: text(row, "key"),
     number: int(row, "number"),
@@ -219,6 +248,10 @@ function rowToJob(row: Row): Job {
     timings: JSON.parse(text(row, "timings")) as Record<string, number>,
     ...(baseCounts === undefined ? {} : { baseCounts: JSON.parse(baseCounts) as Record<string, number> }),
     ...(remoteFeedback === undefined ? {} : { remoteFeedback: JSON.parse(remoteFeedback) as string[] }),
+    ...(skeptic === undefined ? {} : { skeptic: JSON.parse(skeptic) as SkepticRecord }),
+    ...(mergeSha === undefined ? {} : { mergeSha }),
+    ...(verified === undefined ? {} : { verifiedOnMaster: verified === 1 }),
+    ...(closure === undefined ? {} : { closure: closure as Closure }),
     createdAt: int(row, "created_at"),
     updatedAt: int(row, "updated_at"),
   };
@@ -226,6 +259,7 @@ function rowToJob(row: Row): Job {
 
 function encode(value: unknown): SQLInputValue {
   if (typeof value === "object" && value !== null) return JSON.stringify(value);
+  if (typeof value === "boolean") return value ? 1 : 0;
   if (value === undefined) return null;
   return value as SQLInputValue;
 }
@@ -247,6 +281,10 @@ function addMissingColumns(db: DatabaseSync): void {
   const columns = db.prepare("PRAGMA table_info(jobs)").all().map((row) => text(row, "name"));
   if (!columns.includes("base_counts")) db.exec("ALTER TABLE jobs ADD COLUMN base_counts TEXT");
   if (!columns.includes("remote_feedback")) db.exec("ALTER TABLE jobs ADD COLUMN remote_feedback TEXT");
+  if (!columns.includes("skeptic")) db.exec("ALTER TABLE jobs ADD COLUMN skeptic TEXT");
+  if (!columns.includes("merge_sha")) db.exec("ALTER TABLE jobs ADD COLUMN merge_sha TEXT");
+  if (!columns.includes("verified_on_master")) db.exec("ALTER TABLE jobs ADD COLUMN verified_on_master INTEGER");
+  if (!columns.includes("closure")) db.exec("ALTER TABLE jobs ADD COLUMN closure TEXT");
 }
 
 /** Opens (creating if needed) the job store on `node:sqlite`. */

@@ -2,11 +2,24 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { localDate } from "./clock.ts";
 import type { Clock } from "./clock.ts";
+import type { Mode } from "./config.ts";
 
 export const NIGHT_FILE = "night.json";
 
 /** One night's run. `runs/<date>/` uses `date`, the night's start date, even past midnight. */
-export type Night = { date: string; startedAt: number; endedAt?: number };
+export type Night = {
+  date: string;
+  startedAt: number;
+  endedAt?: number;
+  /** Set by the `master` watch when master went red: the crew labels instead of merging (kept across a restart). */
+  modeOverride?: "label-only";
+  /** The head SHA of the newest green master run the watch has seen. */
+  lastGreenSha?: string;
+  /** The master runs the watch has handled (newest last), so a restart does not count one twice. */
+  handledRuns?: number[];
+};
+
+const MAX_HANDLED_RUNS = 50;
 
 /** `expired` is the unfinished night that was too old to continue (amendment 9). */
 export type NightStart = { night: Night; resumed: boolean; expired?: Night };
@@ -50,6 +63,29 @@ export function beginNight(options: { nightDir: string; clock: Clock; maxMs: num
   const night: Night = { date: localDate(startedAt), startedAt };
   writeNight(nightDir, night);
   return unfinished ? { night, resumed: false, expired: existing } : { night, resumed: false };
+}
+
+/** What the crew actually does: `merge` mode becomes `label-only` once the `master` watch has gone red. */
+export function effectiveMode(config: { mode: Mode; nightDir: string }): Mode {
+  if (config.mode !== "merge") return config.mode;
+  return readNight(config.nightDir)?.modeOverride ?? config.mode;
+}
+
+/** The watch's durable state, written into the night file. A night that has ended or was never begun is left alone. */
+export type WatchPatch = { modeOverride?: "label-only"; lastGreenSha?: string; handledRun?: number };
+
+export function recordWatch(nightDir: string, patch: WatchPatch): Night {
+  const night = readNight(nightDir);
+  if (night === undefined) throw new Error("no night to record the master watch in");
+  const handled = patch.handledRun === undefined ? night.handledRuns : [...(night.handledRuns ?? []), patch.handledRun].slice(-MAX_HANDLED_RUNS);
+  const next: Night = {
+    ...night,
+    ...(patch.modeOverride === undefined ? {} : { modeOverride: patch.modeOverride }),
+    ...(patch.lastGreenSha === undefined ? {} : { lastGreenSha: patch.lastGreenSha }),
+    ...(handled === undefined ? {} : { handledRuns: handled }),
+  };
+  writeNight(nightDir, next);
+  return next;
 }
 
 /** Marks the night finished. Only a clean stop calls this, never a crash. */

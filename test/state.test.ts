@@ -27,18 +27,26 @@ describe("job states", () => {
 
   it("allows the main chain, one step at a time", () => {
     const chain: JobState[] = [
-      "DISCOVERED", "TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED",
-      "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "REVIEWED", "MERGED",
+      "DISCOVERED", "TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED",
+      "PUSHED", "PR_OPEN", "SONAR_PENDING", "GATE_PASSED", "MERGED",
     ];
     for (let i = 0; i + 1 < chain.length; i++) {
       expect(canTransition(chain[i] as JobState, chain[i + 1] as JobState), `${chain[i]} → ${chain[i + 1]}`).toBe(true);
     }
   });
 
-  it("allows the local and pre-push review paths", () => {
-    expect(canTransition("TESTED", "LOCAL_DONE")).toBe(true);
-    expect(canTransition("TESTED", "REVIEWED")).toBe(true);
-    expect(canTransition("REVIEWED", "PUSHED")).toBe(true);
+  it("allows exactly the amendment 10 paths around the Skeptic", () => {
+    expect(JOB_STATES.filter((to) => canTransition("TESTED", to) && to !== "TESTED" && to !== "ABANDONED")).toEqual(["REVIEWED", "RETRY"]);
+    expect(JOB_STATES.filter((to) => canTransition("REVIEWED", to) && to !== "REVIEWED" && to !== "ABANDONED")).toEqual(["PUSHED", "RETRY", "LOCAL_DONE"]);
+    expect(JOB_STATES.filter((to) => canTransition("GATE_PASSED", to) && to !== "GATE_PASSED" && to !== "ABANDONED")).toEqual(["MERGED", "RETRY", "LABELLED"]);
+  });
+
+  it("refuses the paths that skip the Skeptic", () => {
+    expect(canTransition("TESTED", "PUSHED")).toBe(false);
+    expect(canTransition("TESTED", "LOCAL_DONE")).toBe(false);
+    expect(canTransition("REVIEWED", "MERGED")).toBe(false);
+    expect(canTransition("GATE_PASSED", "REVIEWED")).toBe(false);
+    expect(canTransition("TESTED", "ABANDONED")).toBe(true);
   });
 
   it("ends a label-only job at LABELLED, after the gate", () => {
@@ -196,6 +204,36 @@ describe("job store: remote feedback", () => {
     reopened.upsert(ISSUE);
     reopened.patch(ISSUE.key, { remoteFeedback: ["z"] });
     expect(reopened.get(ISSUE.key)?.remoteFeedback).toEqual(["z"]);
+  });
+});
+
+describe("job store: the Skeptic and the merge", () => {
+  it("keeps the Skeptic's verdict, the merge SHA, the master check and the closure", () => {
+    const { store } = newStore();
+    store.upsert(ISSUE);
+    const bare = store.get(ISSUE.key);
+    expect([bare?.skeptic, bare?.mergeSha, bare?.verifiedOnMaster, bare?.closure]).toEqual([undefined, undefined, undefined, undefined]);
+    store.patch(ISSUE.key, { skeptic: { verdict: "allow", reason: "only the fix", ms: 120 }, mergeSha: "abc123", verifiedOnMaster: true, closure: "pending" });
+    expect(store.get(ISSUE.key)).toMatchObject({ skeptic: { verdict: "allow", reason: "only the fix", ms: 120 }, mergeSha: "abc123", verifiedOnMaster: true, closure: "pending" });
+    store.patch(ISSUE.key, { verifiedOnMaster: false });
+    expect(store.get(ISSUE.key)?.verifiedOnMaster).toBe(false);
+  });
+
+  it("adds the columns to a store written by an older build", () => {
+    const path = join(tempDir(), "m7.sqlite");
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE jobs (key TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE, state TEXT NOT NULL, rule TEXT NOT NULL,
+      file TEXT NOT NULL, line INTEGER NOT NULL, message TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, base_sha TEXT, branch TEXT,
+      pr_number INTEGER, reason TEXT, flaky_suites TEXT NOT NULL DEFAULT '[]', timings TEXT NOT NULL DEFAULT '{}', base_counts TEXT,
+      remote_feedback TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+    old.close();
+    const store = openJobStore(path);
+    onCleanup(() => {
+      store.close();
+    });
+    store.upsert(ISSUE);
+    store.patch(ISSUE.key, { mergeSha: "m1", closure: "closed" });
+    expect(store.get(ISSUE.key)).toMatchObject({ mergeSha: "m1", closure: "closed" });
   });
 });
 

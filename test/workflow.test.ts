@@ -23,6 +23,9 @@ import { createJobRunner, isIndeterminate, runIdFor } from "../src/runner.ts";
 import type { JobRunner } from "../src/runner.ts";
 import { MAIN_PATH, abandonJob, buildJobWorkflow, createJobTools, reached } from "../src/workflow.ts";
 import type { WorkflowDeps } from "../src/workflow.ts";
+import { skepticFactory } from "../src/skeptic.ts";
+import type { SkepticFactory } from "../src/skeptic.ts";
+import type { AskJson, AskResult } from "../src/models.ts";
 import type { JobState } from "../src/state.ts";
 import { createFakeClock } from "./helpers/fakeClock.ts";
 import { createFakeRunner } from "./helpers/fakeRunner.ts";
@@ -227,9 +230,19 @@ function worldRunner(config: NightConfig, world: World): FakeRunner {
   });
 }
 
-async function rig(options: { dir?: string; world?: World; fixer?: (signal: AbortSignal, run: FakeRunner, config: NightConfig) => Fixer; lock?: OwnedLock } = {}) {
+type RigOptions = {
+  dir?: string;
+  world?: World;
+  fixer?: (signal: AbortSignal, run: FakeRunner, config: NightConfig) => Fixer;
+  lock?: OwnedLock;
+  /** The Fixer kind in the config: the default stub skips the Skeptic; `tirion` needs `skeptic`. */
+  fixerKind?: NightConfig["fixer"];
+  skeptic?: (parts: { config: NightConfig; logger: ReturnType<typeof createLogger>; run: FakeRunner }) => SkepticFactory;
+};
+
+async function rig(options: RigOptions = {}) {
   const root = options.dir ?? tempDir();
-  const config: NightConfig = { ...tempConfig({}, root), worktreeDir: join(root, "wt"), targetDir: join(root, "target") };
+  const config: NightConfig = { ...tempConfig({}, root), fixer: options.fixerKind ?? "stub", worktreeDir: join(root, "wt"), targetDir: join(root, "target") };
   const world = options.world ?? newWorld();
   const run = worldRunner(config, world);
   const clock = createFakeClock();
@@ -239,7 +252,7 @@ async function rig(options: { dir?: string; world?: World; fixer?: (signal: Abor
   const lock = options.lock ?? createOwnedLock();
   const fixer = options.fixer?.(abort.signal, run, config) ?? stubFixer({ delayMs: 0, signal: abort.signal, clock: instantClock, worktreeDir: config.worktreeDir, run });
   const tools = new ToolRegistry();
-  const deps: WorkflowDeps = { config, store, logger, run, fixer, lock, signal: abort.signal };
+  const deps: WorkflowDeps = { config, store, logger, run, fixer, lock, signal: abort.signal, ...(options.skeptic === undefined ? {} : { skeptic: options.skeptic({ config, logger, run }) }) };
   for (const t of createJobTools(deps)) tools.register(t);
   const journalStore = await SqliteOmegaDurableTaskJournalStore.open(join(config.nightDir, "journal.sqlite"));
   const checkpoints = openCheckpointStore(join(config.nightDir, "checkpoints.sqlite"));
@@ -311,8 +324,8 @@ describe("abandonJob", () => {
 });
 
 describe("buildJobWorkflow", () => {
-  it("knows local and label-only; merge waits for M8", () => {
-    expect(() => buildJobWorkflow("merge")).toThrow("has no job workflow yet");
+  it("knows local, label-only and merge", () => {
+    expect(buildJobWorkflow("merge").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "push", "pr", "sonar", "merge", "final"]);
     expect(buildJobWorkflow("local").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "finish", "final"]);
     expect(buildJobWorkflow("label-only").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "push", "pr", "sonar", "label", "final"]);
   });
@@ -327,7 +340,9 @@ describe("the job workflow", () => {
     expect(job).toMatchObject({ state: "LOCAL_DONE", attempt: 1, baseSha: "base1", branch: "night/K1", baseCounts: { "typescript:S7773": 2 } });
     expect(Object.keys(job?.timings ?? {})).toEqual(["scope", "size", "whitespace", "eslint", "tsc", "jest", "counts", "line"]);
     const states = t.events().filter((e) => e.agent === "job" && /^[A-Z_]+$/.test(e.step)).map((e) => e.step);
-    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"]);
+    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "LOCAL_DONE"]);
+    expect(job?.skeptic).toMatchObject({ verdict: "skipped", reason: "stub fixer" });
+    expect(t.events().find((e) => e.agent === "skeptic")?.msg).toBe("skeptic skipped: stub fixer");
     expect(t.events().find((e) => e.step === "LOCAL_DONE")?.msg).toContain("are kept");
     expect(readFileSync(join(worktreePath(t.config.worktreeDir, 1), FILE), "utf8")).toBe("const a = parseFloat(y);\nconst b = Number.parseInt(x);\n");
     expect(readFileSync(join(t.config.nightDir, "checks", "K1-a1", "raw.diff"), "utf8")).toBe(RAW_DIFF);
@@ -462,7 +477,7 @@ describe("the job workflow", () => {
     ]);
     expect(world.calls.filter((line) => line.startsWith("git reset --hard base1"))).toHaveLength(2);
     const states = t.events().filter((e) => e.agent === "job" && /^[A-Z_]+$/.test(e.step)).map((e) => e.step);
-    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "RETRY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"]);
+    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "RETRY", "FIXING", "FIXED", "TESTED", "REVIEWED", "LOCAL_DONE"]);
     expect(t.events().filter((e) => e.agent === "gatekeeper").map((e) => e.msg)).toHaveLength(2);
     expect(world.calls.filter((line) => line.includes(" commit -m"))).toHaveLength(1);
     expect(t.lock.holder()).toBeUndefined();
@@ -547,5 +562,120 @@ describe("the job workflow", () => {
     await expect(call("job_fix", "K1")).rejects.toThrow("has no baseSha");
     expect(tools.map((tl) => tl.name)).toEqual(["job_worktree", "job_fix", "job_finish"]);
     expect(tools.every((tl) => tl.annotations?.idempotent === true)).toBe(true);
+  });
+});
+
+// ---- the Skeptic inside the fix step (M8) ----------------------------------------------------
+
+function skepticAnswering(result: AskResult<unknown>, asked: string[] = []): NonNullable<RigOptions["skeptic"]> {
+  const ask = ((_agent: unknown, input: string) => {
+    asked.push(input);
+    return Promise.resolve(result);
+  }) as AskJson;
+  return ({ config, logger, run }) => skepticFactory({ config, logger, run, ask, clock: createFakeClock() });
+}
+
+const ALLOW: AskResult<unknown> = { ok: true, value: { changes_behaviour: false, reason: "only the fix" }, outputTokens: 10, ms: 30 };
+
+/** A Fixer that is the stub, but counts its attempts. */
+function countingFixer(attempts: number[]): NonNullable<RigOptions["fixer"]> {
+  return (signal, run, config) => {
+    const stub = stubFixer({ delayMs: 0, signal, clock: instantClock, worktreeDir: config.worktreeDir, run });
+    return (job, attempt) => {
+      attempts.push(attempt);
+      return stub(job, attempt);
+    };
+  };
+}
+
+describe("the Skeptic in the fix step", () => {
+  it("a real Fixer's fix is judged after the checks: TESTED, then REVIEWED with the verdict stored", async () => {
+    const asked: string[] = [];
+    const t = await rig({ fixerKind: "tirion", skeptic: skepticAnswering(ALLOW, asked) });
+    expect((await t.go()).status).toBe("succeeded");
+    const job = t.store.get("K1");
+    expect(job).toMatchObject({ state: "LOCAL_DONE", skeptic: { verdict: "allow", reason: "only the fix", ms: 30 } });
+    const states = t.events().filter((e) => e.agent === "job" && /^[A-Z_]+$/.test(e.step)).map((e) => e.step);
+    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED", "LOCAL_DONE"]);
+    expect(asked).toHaveLength(1);
+    expect(t.events().find((e) => e.agent === "skeptic")?.msg).toBe("allow: only the fix (30 ms)");
+    expect(t.events().some((e) => e.msg === "skeptic skipped: stub fixer")).toBe(false);
+  });
+
+  it("a deny abandons the job with the Skeptic's reason, commits nothing and does not retry", async () => {
+    const attempts: number[] = [];
+    const deny: AskResult<unknown> = { ok: true, value: { changes_behaviour: true, reason: "it renames a variable too" }, outputTokens: 10, ms: 30 };
+    const t = await rig({ fixerKind: "tirion", fixer: countingFixer(attempts), skeptic: skepticAnswering(deny) });
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: "skeptic: it renames a variable too", skeptic: { verdict: "deny" } });
+    expect(attempts).toEqual([1]);
+    expect(t.world.calls.some((line) => line.includes(" commit -m"))).toBe(false);
+    expect(t.world.calls.some((line) => line.startsWith("git worktree remove"))).toBe(true);
+    expect(t.events().find((e) => e.agent === "skeptic")).toMatchObject({ step: "deny" });
+  });
+
+  it.each([
+    [{ ok: false, kind: "timeout", detail: "slow" } as const, "skeptic: timeout"],
+    [{ ok: false, kind: "unreachable", detail: "down" } as const, "skeptic: unreachable"],
+    [{ ok: false, kind: "invalid", detail: "junk" } as const, "skeptic: invalid answer"],
+  ])("a model that cannot answer (%j) denies: %s", async (answer, reason) => {
+    const attempts: number[] = [];
+    const t = await rig({ fixerKind: "tirion", fixer: countingFixer(attempts), skeptic: skepticAnswering(answer) });
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason });
+    expect(attempts).toEqual([1]);
+  });
+
+  it("refuses to fix at all with a real Fixer and no Skeptic wired, so nothing can be pushed unreviewed", async () => {
+    const attempts: number[] = [];
+    const t = await rig({ fixerKind: "tirion", fixer: countingFixer(attempts) });
+    const result = await t.go();
+    expect(result.status).toBe("failed");
+    expect(result.steps.find((step) => step.error !== undefined)?.error).toContain("no Skeptic is wired");
+    expect(attempts).toEqual([]);
+    expect(t.store.get("K1")?.state).toBe("WORKTREE_READY");
+  });
+
+  it("the stub Fixer skips the Skeptic: it needs no model and reaches REVIEWED with skipped", async () => {
+    const t = await rig();
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "LOCAL_DONE", skeptic: { verdict: "skipped", reason: "stub fixer", ms: 0 } });
+    expect(t.events().find((e) => e.agent === "skeptic")).toMatchObject({ step: "skipped", msg: "skeptic skipped: stub fixer" });
+  });
+
+  function parkAtTested(t: Awaited<ReturnType<typeof rig>>, skeptic?: { verdict: "allow" | "deny"; reason: string; ms: number }): void {
+    t.store.patch("K1", { baseSha: "base1", branch: "night/K1", attempt: 1, baseCounts: { "typescript:S7773": 2 } });
+    for (const state of ["WORKTREE_READY", "FIXING", "FIXED"] as const) t.store.setState("K1", state);
+    t.store.setState("K1", "TESTED", skeptic === undefined ? {} : { skeptic });
+  }
+
+  it("a crash between TESTED and REVIEWED is finished from the stored verdict, without fixing again", async () => {
+    const attempts: number[] = [];
+    const t = await rig({ fixerKind: "tirion", fixer: countingFixer(attempts) });
+    parkAtTested(t, { verdict: "allow", reason: "only the fix", ms: 5 });
+    await t.go();
+    expect(t.store.get("K1")?.state).toBe("LOCAL_DONE");
+    expect(attempts).toEqual([]);
+    expect(t.world.calls.some((line) => line.includes(" commit -m"))).toBe(false);
+  });
+
+  it("a job at TESTED with no allowing verdict is abandoned, never reviewed by default", async () => {
+    const none = await rig({ fixerKind: "tirion" });
+    parkAtTested(none);
+    await none.go();
+    expect(none.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: "skeptic: no verdict recorded" });
+    const denied = await rig({ fixerKind: "tirion" });
+    parkAtTested(denied, { verdict: "deny", reason: "no", ms: 5 });
+    await denied.go();
+    expect(denied.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: "skeptic: no" });
+  });
+
+  it("finish refuses a job the Skeptic has not reviewed", async () => {
+    const t = await rig();
+    t.store.patch("K1", { baseSha: "base1" });
+    for (const state of ["WORKTREE_READY", "FIXING", "FIXED", "TESTED"] as const) t.store.setState("K1", state);
+    const tools = createJobTools(t.deps);
+    const finish = tools.find((tl) => tl.name === "job_finish");
+    await expect(async () => finish?.execute({ key: "K1" }, {} as never)).rejects.toThrow("has not been reviewed by the Skeptic");
   });
 });

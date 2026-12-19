@@ -34,7 +34,7 @@ export type CrewContext = {
 export type JobHooks = {
   /** One pass of the job loop per crew turn: fills the free job slots and returns. */
   tick?: (ctx: CrewContext) => Promise<void>;
-  /** Waits for the jobs the loop has in flight; awaited once the loop stops, before the stores close. */
+  /** Waits for the jobs the loop has in flight; awaited once the loop stops, while the lease-renew and heartbeat timers still run. */
   drain?: () => Promise<void>;
   /** Where the tool journal came from (`toolJournalSource`); written on the start line. */
   journalSource?: string;
@@ -56,6 +56,8 @@ export type CrewDeps = {
   tick?: (ctx: CrewContext) => Promise<void>;
   /** One Scout scan: run once at boot, then on the 30-minute timer. */
   rescan?: (ctx: CrewContext) => Promise<void>;
+  /** One look at the base branch's CI and gate, on the `masterWatchMs` timer. Only in `merge` mode. */
+  masterWatch?: (ctx: CrewContext) => Promise<void>;
   /** Builds the job loop once the logger, the job store and the queue are open. Not called for `--scout-only`. */
   jobs?: (ctx: CrewContext) => Promise<JobHooks | undefined>;
 };
@@ -181,6 +183,7 @@ function stopReason(config: NightConfig, signal: AbortSignal): StopReason | unde
 }
 
 type Tick = ((ctx: CrewContext) => Promise<void>) | undefined;
+type Drain = (() => Promise<void>) | undefined;
 
 async function runLoop(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<StopReason> {
   const { config, clock } = deps;
@@ -204,24 +207,40 @@ async function runLoop(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<St
   }
 }
 
-async function runWithTimers(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<StopReason> {
+function startTimers(deps: CrewDeps, ctx: CrewContext): Array<() => void> {
   const { config, clock } = deps;
   const stops = [
     clock.every(config.leaseRenewMs, guarded(ctx, "lease-renew", () => { renewLeases(ctx); })),
     clock.every(config.heartbeatMs, guarded(ctx, "heartbeat", () => { heartbeat(ctx); })),
     clock.every(config.rescanMs, guarded(ctx, "rescan", () => rescan(deps, ctx))),
   ];
+  const watch = deps.masterWatch;
+  if (config.mode === "merge" && watch !== undefined) {
+    stops.push(clock.every(config.masterWatchMs, guarded(ctx, "master-watch", () => watch(ctx))));
+  }
+  return stops;
+}
+
+/**
+ * The loop, then the jobs still in flight: they are drained here, before the timers stop. Since the
+ * tick no longer waits for jobs, `--once` and a STOP file reach this point with jobs running, and they
+ * need their lease renewals and the heartbeat until they end.
+ */
+async function runWithTimers(deps: CrewDeps, ctx: CrewContext, tick: Tick, drain: Drain): Promise<StopReason> {
+  const stops = startTimers(deps, ctx);
   try {
-    return await runLoop(deps, ctx, tick);
+    const reason = await runLoop(deps, ctx, tick);
+    await drain?.();
+    return reason;
   } finally {
     for (const stop of stops) stop();
   }
 }
 
 /** `--scout-only` stops after the boot scan, and exits 1 (`scan-failed`) when that scan failed. */
-async function finalReason(deps: CrewDeps, ctx: CrewContext, scanned: boolean, tick: Tick): Promise<StopReason> {
+async function finalReason(deps: CrewDeps, ctx: CrewContext, scanned: boolean, hooks: JobHooks | undefined): Promise<StopReason> {
   if (deps.config.scoutOnly) return scanned ? "scout-only" : "scan-failed";
-  return runWithTimers(deps, ctx, tick);
+  return runWithTimers(deps, ctx, deps.tick ?? hooks?.tick, hooks?.drain);
 }
 
 async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
@@ -242,8 +261,7 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
     if (hooks?.notice !== undefined) logger.event("crew", undefined, "notice", hooks.notice);
     recoverQueue(ctx);
     const scanned = await bootScan(deps, ctx);
-    const reason = await finalReason(deps, ctx, scanned, deps.tick ?? hooks?.tick);
-    await hooks?.drain?.();
+    const reason = await finalReason(deps, ctx, scanned, hooks);
     logger.event("crew", undefined, "stop", `crew stopped (${reason})`, { reason });
     const night = endNight({ nightDir: config.nightDir, clock });
     return { exitCode: reason === "scan-failed" ? 1 : 0, reason, night };

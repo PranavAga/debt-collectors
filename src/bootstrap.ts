@@ -15,6 +15,10 @@ import { runTirion } from "./tirion.ts";
 import type { TirionDeps } from "./tirion.ts";
 import { createJobLoop } from "./jobs.ts";
 import { createGitHub } from "./github.ts";
+import { createMergeTools, resolveIndeterminateMerge } from "./merge.ts";
+import type { MergeDeps } from "./merge.ts";
+import { watchMaster } from "./master-watch.ts";
+import { skepticFactory } from "./skeptic.ts";
 import { createPublishTools } from "./publish.ts";
 import type { PublishDeps } from "./publish.ts";
 import { createOwnedLock } from "./mutex.ts";
@@ -82,6 +86,23 @@ function buildFixer(config: NightConfig, clock: Clock, ctx: CrewContext, run: Co
   });
 }
 
+/** The `master` watch: the base branch's CI and gate, judged on the crew's `masterWatchMs` timer (`merge` mode only). */
+function masterHook(config: NightConfig, env: MainEnv, clock: Clock): NonNullable<CrewDeps["masterWatch"]> {
+  const run = env.runner ?? execRunner();
+  const github = createGitHub({ run, repo: config.repo, cwd: config.targetDir, baseBranch: config.baseBranch });
+  const sonar = buildSonar(config, env, clock);
+  return async (ctx) => {
+    await watchMaster({ config, github, sonar, store: ctx.store, logger: ctx.logger, run });
+  };
+}
+
+/** The Skeptic judges every fix of a real Fixer; the stub's patch is never pushed, so it has none. */
+function skepticPort(config: NightConfig, env: MainEnv, clock: Clock, ctx: CrewContext, run: CommandRunner): Pick<WorkflowDeps, "skeptic"> {
+  if (config.fixer === "stub") return {};
+  const ask = createModelPort(env.provider ?? createLocalProvider(config.model));
+  return { skeptic: skepticFactory({ config, logger: ctx.logger, run, ask, clock }) };
+}
+
 /** The job loop: the Fixer, the job tools, and the durable runner (journal and checkpoints in the night folder). */
 async function jobHooks(config: NightConfig, env: MainEnv, clock: Clock, ctx: CrewContext): Promise<JobHooks> {
   const run = env.runner ?? execRunner();
@@ -90,7 +111,7 @@ async function jobHooks(config: NightConfig, env: MainEnv, clock: Clock, ctx: Cr
   const checkpoints = openCheckpointStore(join(config.nightDir, "checkpoints.sqlite"), () => clock.now());
   const fixer = buildFixer(config, clock, ctx, run);
   const tools = new ToolRegistry();
-  const deps: WorkflowDeps = { config, store: ctx.store, logger: ctx.logger, run, fixer, lock, signal: ctx.signal };
+  const deps: WorkflowDeps = { config, store: ctx.store, logger: ctx.logger, run, fixer, lock, signal: ctx.signal, ...skepticPort(config, env, clock, ctx, run) };
   for (const tool of createJobTools(deps)) {
     tools.register(tool);
   }
@@ -103,11 +124,20 @@ async function jobHooks(config: NightConfig, env: MainEnv, clock: Clock, ctx: Cr
     github: createGitHub({ run, repo: config.repo, cwd: config.targetDir, baseBranch: config.baseBranch }),
   };
   const workflow = buildJobWorkflow(config.mode);
-  if (config.mode === "label-only") {
+  const merge: MergeDeps = { ...publish, config, mergeLock: createOwnedLock() };
+  if (config.mode !== "local") {
     for (const tool of createPublishTools(publish)) tools.register(tool);
   }
+  if (config.mode === "merge") {
+    for (const tool of createMergeTools(merge)) tools.register(tool);
+  }
   const runner = createJobRunner({ journalStore, checkpoints, tools, workflow, logger: ctx.logger });
-  const loop = createJobLoop({ runner, lock, abandon: (key, reason) => abandonJob(deps, key, reason) });
+  const loop = createJobLoop({
+    runner,
+    lock,
+    abandon: (key, reason) => abandonJob(deps, key, reason),
+    ...(config.mode === "merge" ? { resolveIndeterminate: (key: string) => resolveIndeterminateMerge(merge, key) } : {}),
+  });
   return {
     tick: loop.tick,
     drain: loop.drain,
@@ -131,6 +161,7 @@ export async function runMain(argv: readonly string[], env: MainEnv): Promise<nu
       config,
       clock,
       rescan: scoutHook(config, env, clock),
+      ...(config.mode === "merge" ? { masterWatch: masterHook(config, env, clock) } : {}),
       jobs: (ctx) => jobHooks(config, env, clock, ctx),
       pid: identity.pid,
       startedAt: identity.startedAt,

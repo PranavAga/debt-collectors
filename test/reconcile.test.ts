@@ -6,8 +6,8 @@ import { ISSUE, newLedger, newStore } from "./helpers/ledgerKit.ts";
 import { tempDir } from "./helpers/project.ts";
 
 /** Takes a job from DISCOVERED to the state just before it ends. */
-function advanceTo(store: ReturnType<typeof newStore>, key: string, last: "TESTED" | "FIXING"): void {
-  const path = ["TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED"] as const;
+function advanceTo(store: ReturnType<typeof newStore>, key: string, last: "REVIEWED" | "FIXING"): void {
+  const path = ["TRIAGED", "CLAIMED", "WORKTREE_READY", "FIXING", "FIXED", "TESTED", "REVIEWED"] as const;
   for (const state of path) {
     store.setState(key, state);
     if (state === last) return;
@@ -29,7 +29,7 @@ describe("finishJob (amendment 7: store first, then queue)", () => {
     const store = newStore(dir, clock);
     const ledger = newLedger(dir, clock);
     store.upsert(ISSUE);
-    advanceTo(store, ISSUE.key, "TESTED");
+    advanceTo(store, ISSUE.key, "REVIEWED");
     ledger.enqueue(ISSUE.key, {});
     const lease = ledger.lease("w1");
     const result = finishJob({ store, ledger }, { leaseId: lease?.leaseId ?? "", key: ISSUE.key, state: "LOCAL_DONE" });
@@ -84,7 +84,7 @@ describe("reconcile", () => {
     const store = newStore(dir, clock);
     const ledger = newLedger(dir, clock);
     store.upsert(ISSUE);
-    advanceTo(store, ISSUE.key, "TESTED");
+    advanceTo(store, ISSUE.key, "REVIEWED");
     ledger.enqueue(ISSUE.key, {});
     const lease = ledger.lease("w1");
     const job = { leaseId: lease?.leaseId ?? "", key: ISSUE.key, state, reason: "why" };
@@ -154,7 +154,7 @@ describe("reconcile", () => {
     const store = newStore(dir, clock);
     const ledger = newLedger(dir, clock);
     store.upsert(ISSUE);
-    advanceTo(store, ISSUE.key, "TESTED");
+    advanceTo(store, ISSUE.key, "REVIEWED");
     store.setState(ISSUE.key, "LOCAL_DONE");
     ledger.enqueue(ISSUE.key, {});
     const blocked: Ledger = { ...ledger, lease: () => undefined };
@@ -167,7 +167,7 @@ describe("reconcile", () => {
     const store = newStore(dir, clock);
     const ledger = newLedger(dir, clock);
     store.upsert(ISSUE);
-    advanceTo(store, ISSUE.key, "TESTED");
+    advanceTo(store, ISSUE.key, "REVIEWED");
     store.setState(ISSUE.key, "LOCAL_DONE");
     ledger.enqueue(ISSUE.key, {});
     const refusing: Ledger = { ...ledger, complete: () => ({ ok: false, code: "stale_lease" }) };

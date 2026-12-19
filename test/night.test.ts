@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { localDate } from "../src/clock.ts";
-import { beginNight, endNight, readNight } from "../src/night.ts";
+import { beginNight, effectiveMode, endNight, readNight, recordWatch } from "../src/night.ts";
 import { EVENING, createFakeClock } from "./helpers/fakeClock.ts";
 import { tempDir } from "./helpers/project.ts";
 
@@ -84,5 +84,49 @@ describe("night continuity (amendment 6)", () => {
 
   it("cannot end a night that never began", () => {
     expect(() => endNight({ nightDir: tempDir(), clock: createFakeClock() })).toThrow("no night to end");
+  });
+});
+
+describe("the master watch's state in the night file (M8)", () => {
+  it("keeps the mode override, the last green SHA and the handled runs, across a restart and an end", () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    beginNight({ nightDir: dir, clock, maxMs: MAX });
+    expect(effectiveMode({ mode: "merge", nightDir: dir })).toBe("merge");
+    recordWatch(dir, { lastGreenSha: "green1", handledRun: 1 });
+    recordWatch(dir, { modeOverride: "label-only", handledRun: 2 });
+    recordWatch(dir, {});
+    const expected = { modeOverride: "label-only", lastGreenSha: "green1", handledRuns: [1, 2] };
+    expect(readNight(dir)).toMatchObject(expected);
+    expect(beginNight({ nightDir: dir, clock, maxMs: MAX }).night).toMatchObject(expected);
+    expect(endNight({ nightDir: dir, clock })).toMatchObject(expected);
+  });
+
+  it("only a merge-mode crew is overridden: the other modes are what the config says", () => {
+    const dir = tempDir();
+    beginNight({ nightDir: dir, clock: createFakeClock(), maxMs: MAX });
+    recordWatch(dir, { modeOverride: "label-only" });
+    expect(effectiveMode({ mode: "merge", nightDir: dir })).toBe("label-only");
+    expect(effectiveMode({ mode: "label-only", nightDir: dir })).toBe("label-only");
+    expect(effectiveMode({ mode: "local", nightDir: dir })).toBe("local");
+    expect(effectiveMode({ mode: "merge", nightDir: tempDir() })).toBe("merge"); // no night file at all
+  });
+
+  it("remembers only the last 50 handled runs, and a new night starts clean", async () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    beginNight({ nightDir: dir, clock, maxMs: MAX });
+    for (let id = 1; id <= 60; id += 1) recordWatch(dir, { handledRun: id });
+    const handled = readNight(dir)?.handledRuns ?? [];
+    expect([handled.length, handled[0], handled.at(-1)]).toEqual([50, 11, 60]);
+    endNight({ nightDir: dir, clock });
+    await clock.advance(HOUR);
+    const next = beginNight({ nightDir: dir, clock, maxMs: MAX });
+    expect(next.night.handledRuns).toBeUndefined();
+    expect(next.night.modeOverride).toBeUndefined();
+  });
+
+  it("has nowhere to record when no night began", () => {
+    expect(() => recordWatch(tempDir(), { handledRun: 1 })).toThrow("no night to record the master watch in");
   });
 });
