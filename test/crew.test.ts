@@ -146,14 +146,57 @@ describe("startCrew", () => {
     let rescans = 0;
     const done = startCrew({ ...s.deps, rescan: async () => void (rescans += 1) });
     await boot(s);
+    expect(rescans).toBe(1);
     await s.clock.advance(29 * MIN);
-    expect(rescans).toBe(0);
+    expect(rescans).toBe(1);
     await s.clock.advance(MIN);
     await s.clock.advance(30 * MIN);
-    expect(rescans).toBe(2);
+    expect(rescans).toBe(3);
     expect(count(s, "rescan")).toBe(2);
     s.abort.abort();
     await done;
+  });
+
+  it("scans once at boot, after the queue is repaired, and hands the hook the crew's parts", async () => {
+    const s = setup({ once: true });
+    const seen: string[] = [];
+    await startCrew({
+      ...s.deps,
+      rescan: async (ctx: CrewContext) => {
+        seen.push(ctx.config === s.config ? "config" : "other", String(ctx.ledger.items().length));
+      },
+    });
+    expect(seen).toEqual(["config", "0"]);
+    expect(count(s, "boot-scan")).toBe(1);
+    expect(count(s, "rescan")).toBe(0);
+  });
+
+  it("logs a boot scan that fails and carries on", async () => {
+    const s = setup({ once: true });
+    const result = await startCrew({
+      ...s.deps,
+      rescan: async () => {
+        throw new Error("sonar is down");
+      },
+    });
+    expect(result).toMatchObject({ exitCode: 0, reason: "once" });
+    expect(events(s).find((e) => e.step === "boot-scan" && e.msg.startsWith("failed"))?.msg).toBe("failed: sonar is down");
+  });
+
+  it("--scout-only runs the boot scan and stops cleanly without looping or ticking", async () => {
+    const s = setup({ scoutOnly: true });
+    let scans = 0;
+    let ticks = 0;
+    const result = await startCrew({
+      ...s.deps,
+      tick: async () => void (ticks += 1),
+      rescan: async () => void (scans += 1),
+    });
+    expect(result).toMatchObject({ exitCode: 0, reason: "scout-only" });
+    expect([scans, ticks]).toEqual([1, 0]);
+    expect(lines(s).at(-1)).toContain("crew stopped (scout-only)");
+    expect(readNight(s).endedAt).toBe(s.clock.now());
+    expect(s.clock.pending()).toBe(0);
   });
 
   it("ticks the rescan as a no-op when there is no hook, and logs a failing hook", async () => {

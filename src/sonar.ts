@@ -124,9 +124,16 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Cuts every trailing `/`. A plain loop: a regex for this backtracks (SonarQube typescript:S8786). */
+function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "/") end -= 1;
+  return text.slice(0, end);
+}
+
 function createTransport(options: SonarOptions): Transport {
   const { fetch: doFetch, clock, token } = options;
-  const host = options.host.replace(/\/+$/, "");
+  const host = trimTrailingSlashes(options.host);
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;

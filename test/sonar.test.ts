@@ -79,6 +79,14 @@ describe("openIssues", () => {
     expect(fetch.paths().map((path) => /p=(\d+)$/.exec(path)?.[1])).toEqual(["1", "2", "3"]);
   });
 
+  it("strips every trailing slash from the host", async () => {
+    for (const host of ["https://sonarcloud.io", "https://sonarcloud.io/", "https://sonarcloud.io////"]) {
+      const { fetch, sonar } = setup(() => page([], 0), { host });
+      await sonar.openIssues(["typescript:S7773"]);
+      expect(fetch.calls[0]?.url.startsWith("https://sonarcloud.io/api/issues/search?")).toBe(true);
+    }
+  });
+
   it("stops on an empty page even when the total says there is more", async () => {
     const { fetch, sonar } = setup(() => page([], 7));
     expect(await sonar.openIssues(["typescript:S7773"])).toEqual([]);

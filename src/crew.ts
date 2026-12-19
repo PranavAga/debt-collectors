@@ -13,7 +13,7 @@ import type { Breaker, CrewLock, IsAlive } from "./safety.ts";
 import { openJobStore } from "./state.ts";
 import type { JobState, JobStore } from "./state.ts";
 
-export type StopReason = "once" | "stop-file" | "signal" | "crash";
+export type StopReason = "once" | "scout-only" | "stop-file" | "signal" | "crash";
 export type CrewResult = { exitCode: 0 | 1; reason: StopReason; night: Night };
 
 /** What the loop hands to its hooks. */
@@ -39,7 +39,7 @@ export type CrewDeps = {
   signal?: AbortSignal;
   /** One pass of work per loop turn. M1 has none; later milestones add the job loop here. */
   tick?: (ctx: CrewContext) => Promise<void>;
-  /** The 30-minute rescan. A no-op until Scout exists. */
+  /** One Scout scan: run once at boot, then on the 30-minute timer. */
   rescan?: (ctx: CrewContext) => Promise<void>;
 };
 
@@ -139,6 +139,17 @@ async function rescan(deps: CrewDeps, ctx: CrewContext): Promise<void> {
   await deps.rescan?.(ctx);
 }
 
+/** The scan at boot, after the queue is repaired. A failure is logged and never stops the crew. */
+async function bootScan(deps: CrewDeps, ctx: CrewContext): Promise<void> {
+  if (deps.rescan === undefined) return;
+  ctx.logger.event("scout", undefined, "boot-scan", "scan at boot");
+  try {
+    await deps.rescan(ctx);
+  } catch (error) {
+    ctx.logger.event("scout", undefined, "boot-scan", `failed: ${describeError(error)}`);
+  }
+}
+
 function stopReason(config: NightConfig, signal: AbortSignal): StopReason | undefined {
   if (signal.aborted) return "signal";
   return stopRequested(config.nightDir) ? "stop-file" : undefined;
@@ -193,8 +204,9 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
     const ctx = openContext(deps, logger, disposers);
     logStart(deps, ctx, start, lock);
     recoverQueue(ctx);
+    await bootScan(deps, ctx);
     const signal = deps.signal ?? new AbortController().signal;
-    const reason = await runWithTimers(deps, ctx, signal);
+    const reason: StopReason = config.scoutOnly ? "scout-only" : await runWithTimers(deps, ctx, signal);
     logger.event("crew", undefined, "stop", `crew stopped (${reason})`, { reason });
     return { exitCode: 0, reason, night: endNight({ nightDir: config.nightDir, clock }) };
   } catch (error) {

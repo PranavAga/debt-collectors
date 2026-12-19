@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 export const MODES = ["local", "label-only", "merge"] as const;
 export const FIXERS = ["tirion", "stub"] as const;
 export const DEFAULT_CONFIG_PATH = "config/night.config.json";
+export const MIN_MODEL_TIMEOUT_MS = 900_000;
 
 export type Mode = (typeof MODES)[number];
 export type FixerKind = (typeof FIXERS)[number];
@@ -13,6 +14,8 @@ export type NightConfig = {
   readonly fixer: FixerKind;
   /** Run one pass of the loop, then stop cleanly (`--once`). */
   readonly once: boolean;
+  /** Boot, run one Scout scan, then stop cleanly (`--scout-only`). */
+  readonly scoutOnly: boolean;
   readonly repo: string;
   readonly baseBranch: string;
   readonly targetDir: string;
@@ -22,6 +25,16 @@ export type NightConfig = {
   readonly sonar: { readonly host: string; readonly organization: string; readonly project: string };
   readonly allowlist: readonly string[];
   readonly protectedPaths: readonly string[];
+  /** Rules Scout records as refused and never fixes. */
+  readonly reportOnlyRules: readonly string[];
+  /** A fix may add at most this many lines (amendment 17). */
+  readonly maxAddedLines: number;
+  /** Model triage calls per scan. */
+  readonly triagePerScan: number;
+  /** Scout stops triaging once the queue holds this many items. */
+  readonly maxQueued: number;
+  /** Lines of code shown on each side of the issue's line. */
+  readonly snippetRadius: number;
   readonly maxPrsPerNight: number;
   /** Fix attempts per issue (kept in the job store). */
   readonly maxFixAttempts: number;
@@ -45,7 +58,7 @@ export type NightConfig = {
 };
 
 /** Values from the command line. They replace the file's values before validation. */
-export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean };
+export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean; scoutOnly?: boolean };
 export type CliOptions = { configPath?: string; overrides: ConfigOverrides };
 
 type RawConfig = Record<string, unknown>;
@@ -162,7 +175,8 @@ function readServices(r: Reader) {
     model: {
       baseUrl: r.str("model.baseUrl"),
       model: r.str("model.model"),
-      timeoutMs: r.int("model.timeoutMs", 1000),
+      // A call can wait behind a running Tirion fix, so a short timeout would fail it for nothing.
+      timeoutMs: r.int("model.timeoutMs", MIN_MODEL_TIMEOUT_MS),
     },
     tirion: {
       ...(exe === undefined ? {} : { exe }),
@@ -173,16 +187,21 @@ function readServices(r: Reader) {
   };
 }
 
-function buildConfig(r: Reader, root: string, once: boolean): NightConfig {
+function buildConfig(r: Reader, root: string, flags: { once: boolean; scoutOnly: boolean }): NightConfig {
   return {
     mode: r.oneOf("mode", MODES),
     fixer: r.oneOf("fixer", FIXERS),
-    once,
+    ...flags,
     repo: r.str("repo"),
     baseBranch: r.str("baseBranch"),
     ...readPaths(r, root),
     allowlist: r.strs("allowlist"),
     protectedPaths: r.strs("protectedPaths"),
+    reportOnlyRules: r.strs("reportOnlyRules"),
+    maxAddedLines: r.int("maxAddedLines", 1),
+    triagePerScan: r.int("triagePerScan", 1),
+    maxQueued: r.int("maxQueued", 1),
+    snippetRadius: r.int("snippetRadius", 1),
     maxPrsPerNight: r.int("maxPrsPerNight", 0),
     maxFixAttempts: r.int("maxFixAttempts", 1),
     queueMaxAttempts: r.int("queueMaxAttempts", 1),
@@ -200,6 +219,8 @@ function crossChecks(merged: RawConfig, config: NightConfig, fieldsOk: boolean):
   if (fieldsOk && config.leaseRenewMs >= config.leaseVisibilityMs) {
     errors.push("leaseRenewMs: must be smaller than leaseVisibilityMs");
   }
+  const overlap = fieldsOk ? config.reportOnlyRules.filter((rule) => config.allowlist.includes(rule)) : [];
+  if (overlap.length > 0) errors.push(`reportOnlyRules: ${overlap.join(", ")} is also on the allowlist`);
   return errors;
 }
 
@@ -246,7 +267,7 @@ export function loadConfig(
 ): NightConfig {
   const merged: RawConfig = { ...readJsonFile(path), ...definedOverrides(overrides) };
   const reader = createReader(merged);
-  const config = buildConfig(reader, root, overrides.once === true);
+  const config = buildConfig(reader, root, { once: overrides.once === true, scoutOnly: overrides.scoutOnly === true });
   const fieldsOk = reader.errors.length === 0;
   const errors = [...reader.errors, ...crossChecks(merged, config, fieldsOk)];
   if (errors.length > 0) throw new ConfigError(errors);
@@ -274,13 +295,15 @@ function takeValue(args: string[]): string | undefined {
 /** Turns `--mode local --once` style arguments into overrides. Lists every bad argument. */
 export function parseArgs(argv: readonly string[]): CliOptions {
   const errors: string[] = [];
-  const found: { mode?: string; fixer?: string; configPath?: string; once?: boolean } = {};
+  const found: { mode?: string; fixer?: string; configPath?: string; once?: boolean; scoutOnly?: boolean } = {};
   const args = [...argv];
   while (args.length > 0) {
     const [name, inline] = splitFlag(args.shift() ?? "");
     const key = VALUE_FLAGS.get(name);
     if (name === "--once") {
       found.once = true;
+    } else if (name === "--scout-only") {
+      found.scoutOnly = true;
     } else if (key === undefined) {
       errors.push(`unknown argument: ${name}`);
     } else {

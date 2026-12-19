@@ -5,7 +5,13 @@ import { runMain } from "../src/bootstrap.ts";
 import type { MainEnv } from "../src/bootstrap.ts";
 import { createFakeClock } from "./helpers/fakeClock.ts";
 import { REAL_CONFIG, tempDir } from "./helpers/project.ts";
+import { SAFE, gitRunner, localModel, rawIssue, repoWith, sonarFetch } from "./helpers/scoutKit.ts";
 import { cpSync, mkdirSync } from "node:fs";
+
+/** Ports that never touch the network, git or a model. */
+function fakePorts() {
+  return { fetch: sonarFetch(), runner: gitRunner({}), provider: localModel(SAFE), sonarToken: "" };
+}
 
 /** A project root holding a copy of the real config, with fake ports. */
 function project(extra: Partial<MainEnv> = {}) {
@@ -19,6 +25,7 @@ function project(extra: Partial<MainEnv> = {}) {
     clock: createFakeClock(),
     isAlive: () => false,
     identity: { pid: 100, startedAt: 5000 },
+    ...fakePorts(),
     ...extra,
   };
   return { cwd, errors, env };
@@ -34,6 +41,27 @@ describe("runMain", () => {
     expect(log).toContain(" · crew · - · start · ");
     expect(log).toContain(" · crew · - · stop · ");
     expect(existsSync(join(cwd, "runs", "2026-12-19", "run.jsonl"))).toBe(true);
+  });
+
+  it("--scout-only boots, scans once through the injected ports, and stops cleanly", async () => {
+    const ports = { fetch: sonarFetch({ fixable: [rawIssue("K1", "src/main/a.ts", 5)] }), runner: gitRunner(repoWith("src/main/a.ts")), provider: localModel(SAFE) };
+    const { cwd, errors, env } = project({ ...ports, sonarToken: "secret-token" });
+    expect(await runMain(["--mode", "local", "--scout-only"], env)).toBe(0);
+    expect(errors).toEqual([]);
+    const log = readFileSync(join(cwd, "runs", "2026-12-19", "run.log"), "utf8");
+    expect(log).toContain("scan done: seen 1, queued 1");
+    expect(log).toContain("crew stopped (scout-only)");
+    expect(ports.fetch.calls.length).toBeGreaterThan(0);
+    expect(ports.fetch.calls.every((call) => call.headers["Authorization"] === "Bearer secret-token")).toBe(true);
+    expect(ports.provider.calls).toBe(1);
+  });
+
+  it("sends no Authorization header without a SonarQube token", async () => {
+    const fetch = sonarFetch();
+    const { env } = project({ fetch, sonarToken: "" });
+    expect(await runMain(["--scout-only"], env)).toBe(0);
+    expect(fetch.calls.length).toBeGreaterThan(0);
+    expect(fetch.calls.some((call) => "Authorization" in call.headers)).toBe(false);
   });
 
   it("accepts a config path", async () => {
@@ -83,7 +111,7 @@ describe("runMain", () => {
 
   it("uses the real clock, liveness check and start time by default", async () => {
     const { cwd, errors } = project();
-    const code = await runMain(["--once"], { cwd, stderr: (line) => errors.push(line) });
+    const code = await runMain(["--once"], { cwd, stderr: (line) => errors.push(line), ...fakePorts() });
     expect(code).toBe(0);
     expect(errors).toEqual([]);
   });

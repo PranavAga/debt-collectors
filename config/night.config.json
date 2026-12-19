@@ -19,6 +19,11 @@
     "external_eslint_repo:@typescript-eslint/no-unnecessary-type-assertion"
   ],
   "protectedPaths": ["config/", "migrations/", "generated/", "test/", "src/test/"],
+  "reportOnlyRules": ["typescript:S9383", "typescript:S2699"],
+  "maxAddedLines": 19,
+  "triagePerScan": 12,
+  "maxQueued": 4,
+  "snippetRadius": 8,
   "maxPrsPerNight": 10,
   "maxFixAttempts": 2,
   "queueMaxAttempts": 6,

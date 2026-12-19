@@ -40,6 +40,48 @@ describe("loadConfig", () => {
     expect(config.leaseRenewMs).toBe(60_000);
     expect(config.nightMaxMs).toBe(16 * 3_600_000);
     expect(config.tirion.exe).toBeUndefined();
+    expect(config.scoutOnly).toBe(false);
+    expect(config.maxAddedLines).toBe(19);
+    expect(config.reportOnlyRules).toEqual(["typescript:S9383", "typescript:S2699"]);
+    expect(config.triagePerScan).toBe(12);
+    expect(config.maxQueued).toBe(4);
+    expect(config.snippetRadius).toBe(8);
+    expect(config.model.timeoutMs).toBeGreaterThanOrEqual(900_000);
+  });
+
+  it("validates the Scout fields", () => {
+    const { path, root } = configWith((raw) => {
+      delete raw["reportOnlyRules"];
+      raw["maxAddedLines"] = 0;
+      raw["triagePerScan"] = 2.5;
+      raw["maxQueued"] = "four";
+      delete raw["snippetRadius"];
+      (raw["model"] as Json)["timeoutMs"] = 600_000;
+    });
+    const errors = errorsOf(() => loadConfig(path, {}, root));
+    expect(errors).toHaveLength(6);
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        "model.timeoutMs: must be an integer >= 900000",
+        "reportOnlyRules: is missing",
+        "maxAddedLines: must be an integer >= 1",
+        "triagePerScan: must be an integer >= 1",
+        "maxQueued: must be an integer >= 1",
+        "snippetRadius: is missing",
+      ]),
+    );
+  });
+
+  it("refuses a rule that is both fixed and report-only", () => {
+    const { path, root } = configWith((raw) => {
+      raw["reportOnlyRules"] = ["typescript:S7773", "typescript:S9383"];
+    });
+    expect(errorsOf(() => loadConfig(path, {}, root))).toEqual(["reportOnlyRules: typescript:S7773 is also on the allowlist"]);
+  });
+
+  it("sets scoutOnly from the override", () => {
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path, { scoutOnly: true }, root).scoutOnly).toBe(true);
   });
 
   it("defaults the root to the folder that holds config/", () => {
@@ -163,6 +205,10 @@ describe("parseArgs", () => {
       configPath: "x.json",
       overrides: { mode: "merge", fixer: "stub" },
     });
+  });
+
+  it("reads --scout-only", () => {
+    expect(parseArgs(["--scout-only", "--mode", "local"])).toEqual({ overrides: { scoutOnly: true, mode: "local" } });
   });
 
   it("returns empty overrides for no arguments", () => {
