@@ -38,6 +38,7 @@ describe("loadConfig", () => {
     expect(config.allowlist).toContain("typescript:S7773");
     expect(config.leaseVisibilityMs).toBe(5 * 60_000);
     expect(config.leaseRenewMs).toBe(60_000);
+    expect(config.nightMaxMs).toBe(16 * 3_600_000);
     expect(config.tirion.exe).toBeUndefined();
   });
 
@@ -76,6 +77,7 @@ describe("loadConfig", () => {
     const { path, root } = configWith((raw) => {
       raw["mode"] = "yolo";
       raw["pollMs"] = -3;
+      raw["nightMaxMs"] = 12;
       raw["maxPrsPerNight"] = 1.5;
       raw["allowlist"] = ["ok", ""];
       raw["tirion"] = { providerProfile: 7, baseModel: "m", numCtx: "big", exe: "" };
@@ -83,6 +85,7 @@ describe("loadConfig", () => {
     const errors = errorsOf(() => loadConfig(path, {}, root));
     expect(errors).toContain('mode: must be one of local, label-only, merge (got "yolo")');
     expect(errors).toContain("pollMs: must be an integer >= 1");
+    expect(errors).toContain("nightMaxMs: must be an integer >= 1000");
     expect(errors).toContain("maxPrsPerNight: must be an integer >= 0");
     expect(errors).toContain("allowlist: must be a list of non-empty strings");
     expect(errors).toContain("tirion.providerProfile: must be a non-empty string");

@@ -27,6 +27,7 @@
   "heartbeatMs": 300000,
   "rescanMs": 1800000,
   "pollMs": 5000,
+  "nightMaxMs": 57600000,
   "breaker": {
     "threshold": 3,
     "pauseMs": 1800000

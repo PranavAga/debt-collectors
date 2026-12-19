@@ -7,12 +7,13 @@ import { EVENING, createFakeClock } from "./helpers/fakeClock.ts";
 import { tempDir } from "./helpers/project.ts";
 
 const HOUR = 3_600_000;
+const MAX = 16 * HOUR;
 
 describe("night continuity (amendment 6)", () => {
   it("starts a night dated by its start, written to night.json", () => {
     const dir = tempDir();
     const clock = createFakeClock();
-    const { night, resumed } = beginNight({ nightDir: dir, clock });
+    const { night, resumed } = beginNight({ nightDir: dir, clock, maxMs: MAX });
     expect(resumed).toBe(false);
     expect(night).toEqual({ date: "2026-12-19", startedAt: EVENING });
     expect(JSON.parse(readFileSync(join(dir, "night.json"), "utf8"))).toEqual(night);
@@ -21,24 +22,49 @@ describe("night continuity (amendment 6)", () => {
   it("continues an unfinished night after a crash, past midnight, keeping its date", async () => {
     const dir = tempDir();
     const clock = createFakeClock();
-    const first = beginNight({ nightDir: dir, clock });
+    const first = beginNight({ nightDir: dir, clock, maxMs: MAX });
     await clock.advance(5 * HOUR);
     expect(localDate(clock.now())).toBe("2026-12-20");
-    const second = beginNight({ nightDir: dir, clock });
+    const second = beginNight({ nightDir: dir, clock, maxMs: MAX });
     expect(second.resumed).toBe(true);
     expect(second.night).toEqual(first.night);
     expect(second.night.date).toBe("2026-12-19");
   });
 
+  it("does not continue an unfinished night older than maxMs (amendment 9)", async () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    const first = beginNight({ nightDir: dir, clock, maxMs: MAX });
+    await clock.advance(MAX);
+    const atLimit = beginNight({ nightDir: dir, clock, maxMs: MAX });
+    expect(atLimit.resumed).toBe(true);
+    expect(atLimit.expired).toBeUndefined();
+    await clock.advance(1);
+    const next = beginNight({ nightDir: dir, clock, maxMs: MAX });
+    expect(next.resumed).toBe(false);
+    expect(next.expired).toEqual(first.night);
+    expect(next.night).toEqual({ date: "2026-12-20", startedAt: clock.now() });
+    expect(readNight(dir)).toEqual(next.night);
+  });
+
+  it("a night that ended cleanly is not reported as expired", async () => {
+    const dir = tempDir();
+    const clock = createFakeClock();
+    beginNight({ nightDir: dir, clock, maxMs: MAX });
+    endNight({ nightDir: dir, clock });
+    await clock.advance(MAX * 2);
+    expect(beginNight({ nightDir: dir, clock, maxMs: MAX }).expired).toBeUndefined();
+  });
+
   it("starts a new night after a clean stop", async () => {
     const dir = tempDir();
     const clock = createFakeClock();
-    beginNight({ nightDir: dir, clock });
+    beginNight({ nightDir: dir, clock, maxMs: MAX });
     await clock.advance(8 * HOUR);
     const ended = endNight({ nightDir: dir, clock });
     expect(ended.endedAt).toBe(clock.now());
     await clock.advance(10 * HOUR);
-    const next = beginNight({ nightDir: dir, clock });
+    const next = beginNight({ nightDir: dir, clock, maxMs: MAX });
     expect(next.resumed).toBe(false);
     expect(next.night.date).toBe("2026-12-20");
     expect(next.night.endedAt).toBeUndefined();
@@ -49,7 +75,7 @@ describe("night continuity (amendment 6)", () => {
     const clock = createFakeClock();
     expect(readNight(dir)).toBeUndefined();
     writeFileSync(join(dir, "night.json"), "{ nope");
-    expect(beginNight({ nightDir: dir, clock }).resumed).toBe(false);
+    expect(beginNight({ nightDir: dir, clock, maxMs: MAX }).resumed).toBe(false);
     writeFileSync(join(dir, "night.json"), '{"date": 5}');
     expect(readNight(dir)).toBeUndefined();
     writeFileSync(join(dir, "night.json"), "null");

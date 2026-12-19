@@ -17,8 +17,21 @@ export type LoggerOptions = { dir: string; clock: Clock };
 
 const SEPARATOR = " · ";
 
+/** Each run of line breaks, with the whitespace around it, becomes one space. A single linear pass. */
 function oneLine(text: string): string {
-  return text.replace(/\s*[\r\n]+\s*/g, " ");
+  let out = "";
+  let inBreak = false;
+  for (const ch of text) {
+    if (ch === "\r" || ch === "\n") {
+      if (!inBreak) out = out.trimEnd();
+      inBreak = true;
+    } else if (!inBreak || ch.trim() !== "") {
+      if (inBreak) out += " ";
+      inBreak = false;
+      out += ch;
+    }
+  }
+  return inBreak ? `${out} ` : out;
 }
 
 /** Appends to `run.log` and `run.jsonl` in `dir`. Each line is written at once, so a kill loses nothing. */

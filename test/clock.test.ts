@@ -14,10 +14,12 @@ describe("systemClock", () => {
 
   it("wakes at once when the signal aborts, or is already aborted", async () => {
     const abort = new AbortController();
+    const before = Date.now();
     const sleeping = systemClock.sleep(60_000, abort.signal);
     abort.abort();
-    await sleeping;
-    await systemClock.sleep(60_000, abort.signal);
+    await expect(sleeping).resolves.toBeUndefined();
+    await expect(systemClock.sleep(60_000, abort.signal)).resolves.toBeUndefined();
+    expect(Date.now() - before).toBeLessThan(5000);
   });
 
   it("repeats until cancelled", async () => {

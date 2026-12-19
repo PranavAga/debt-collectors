@@ -5,7 +5,7 @@ import { startCrew } from "../src/crew.ts";
 import type { CrewContext, CrewDeps } from "../src/crew.ts";
 import type { ConfigOverrides } from "../src/config.ts";
 import { CrewLockedError } from "../src/safety.ts";
-import { createFakeClock } from "./helpers/fakeClock.ts";
+import { EVENING, createFakeClock } from "./helpers/fakeClock.ts";
 import { ISSUE } from "./helpers/ledgerKit.ts";
 import { tempConfig, tempDir } from "./helpers/project.ts";
 
@@ -316,6 +316,28 @@ describe("startCrew", () => {
     expect(steps).toEqual(["start", "crash", "start", "resume", "stop"]);
     expect(events(s)[3]?.msg).toContain("continuing the unfinished night 2026-12-19");
     expect(readNight(s).endedAt).toBeDefined();
+  });
+
+  it("does not continue a night older than nightMaxMs, and says so in the new night's log", async () => {
+    const s = setup({ once: true });
+    await startCrew({
+      ...s.deps,
+      tick: async () => {
+        throw new Error("crash one");
+      },
+    });
+    await s.clock.advance(20 * HOUR); // 18:00 the next day; the old night is 20 h old, the limit is 16 h
+    const second = await startCrew(s.deps);
+    expect(second.night.date).toBe("2026-12-20");
+    const log = readFileSync(join(s.config.runsDir, "2026-12-20", "run.jsonl"), "utf8").trimEnd().split("\n");
+    const steps = log.map((line) => (JSON.parse(line) as LogEvent).step);
+    expect(steps).toEqual(["start", "expired", "stop"]);
+    const expired = JSON.parse(log[1] ?? "{}") as LogEvent;
+    expect(expired).toMatchObject({ agent: "crew", job: "-" });
+    expect(expired.msg).toBe(
+      `previous night 2026-12-19 never stopped cleanly (started ${new Date(EVENING).toISOString()})`,
+    );
+    expect(readNight(s).date).toBe("2026-12-20");
   });
 
   it("starts a new night after a clean stop", async () => {

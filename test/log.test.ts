@@ -46,6 +46,30 @@ describe("createLogger", () => {
     expect(JSON.parse(read(dir, "run.jsonl")[0] ?? "{}").msg).toBe("boom\r\n  at here\nand there");
   });
 
+  it.each([
+    ['a\nb', 'a b'],
+    ['a\r\nb', 'a b'],
+    ['a  \n  b', 'a b'],
+    ['a \n \n b', 'a b'],
+    ['\nfoo', ' foo'],
+    ['foo\n\n\tbar', 'foo bar'],
+    ['a  b\tc', 'a  b\tc'],
+    ['no break', 'no break'],
+  ])("collapses line breaks and their surrounding blanks: %j", (message, expected) => {
+    const dir = tempDir();
+    createLogger({ dir, clock: createFakeClock() }).event("crew", undefined, "s", message);
+    expect(read(dir, "run.log")[0]?.endsWith(` · s · ${expected}`)).toBe(true);
+  });
+
+  it("stays fast on a long run of blanks around a break", () => {
+    const dir = tempDir();
+    const message = `x${" ".repeat(200_000)}\n${" ".repeat(200_000)}y`;
+    const start = Date.now();
+    createLogger({ dir, clock: createFakeClock() }).event("crew", undefined, "s", message);
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(read(dir, "run.log")[0]?.endsWith(" · s · x y")).toBe(true);
+  });
+
   it("writes a heartbeat event", () => {
     const dir = tempDir();
     const log = createLogger({ dir, clock: createFakeClock() });

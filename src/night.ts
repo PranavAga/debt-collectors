@@ -8,7 +8,8 @@ export const NIGHT_FILE = "night.json";
 /** One night's run. `runs/<date>/` uses `date`, the night's start date, even past midnight. */
 export type Night = { date: string; startedAt: number; endedAt?: number };
 
-export type NightStart = { night: Night; resumed: boolean };
+/** `expired` is the unfinished night that was too old to continue (amendment 9). */
+export type NightStart = { night: Night; resumed: boolean; expired?: Night };
 
 function isNight(value: unknown): value is Night {
   if (typeof value !== "object" || value === null) return false;
@@ -35,18 +36,20 @@ function writeNight(nightDir: string, night: Night): void {
 
 /**
  * Starts a night, or continues the unfinished one: a night with no `endedAt` is kept, with its
- * date and `runs/<date>/` folder (amendment 6).
+ * date and `runs/<date>/` folder (amendment 6), unless it started more than `maxMs` ago: then it
+ * is reported as `expired` and a new night replaces it (amendment 9).
  */
-export function beginNight(options: { nightDir: string; clock: Clock }): NightStart {
-  const { nightDir, clock } = options;
+export function beginNight(options: { nightDir: string; clock: Clock; maxMs: number }): NightStart {
+  const { nightDir, clock, maxMs } = options;
   const existing = readNight(nightDir);
-  if (existing !== undefined && existing.endedAt === undefined) {
+  const startedAt = clock.now();
+  const unfinished = existing !== undefined && existing.endedAt === undefined;
+  if (unfinished && startedAt - existing.startedAt <= maxMs) {
     return { night: existing, resumed: true };
   }
-  const startedAt = clock.now();
   const night: Night = { date: localDate(startedAt), startedAt };
   writeNight(nightDir, night);
-  return { night, resumed: false };
+  return unfinished ? { night, resumed: false, expired: existing } : { night, resumed: false };
 }
 
 /** Marks the night finished. Only a clean stop calls this, never a crash. */

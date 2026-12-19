@@ -32,6 +32,8 @@ export type NightConfig = {
   readonly heartbeatMs: number;
   readonly rescanMs: number;
   readonly pollMs: number;
+  /** An unfinished night older than this is not continued (amendment 9). */
+  readonly nightMaxMs: number;
   readonly breaker: { readonly threshold: number; readonly pauseMs: number };
   readonly model: { readonly baseUrl: string; readonly model: string; readonly timeoutMs: number };
   readonly tirion: {
@@ -135,6 +137,7 @@ function readTimings(r: Reader) {
     heartbeatMs: r.int("heartbeatMs", 1000),
     rescanMs: r.int("rescanMs", 1000),
     pollMs: r.int("pollMs", 1),
+    nightMaxMs: r.int("nightMaxMs", 1000),
   };
 }
 

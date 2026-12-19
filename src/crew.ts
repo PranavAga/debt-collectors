@@ -6,7 +6,7 @@ import type { Ledger } from "./ledger.ts";
 import { createLogger } from "./log.ts";
 import type { Logger } from "./log.ts";
 import { beginNight, endNight } from "./night.ts";
-import type { Night } from "./night.ts";
+import type { Night, NightStart } from "./night.ts";
 import { reconcile } from "./reconcile.ts";
 import { acquireCrewLock, createBreaker, recordJobEnd, stopRequested } from "./safety.ts";
 import type { Breaker, CrewLock, IsAlive } from "./safety.ts";
@@ -78,7 +78,8 @@ function openContext(deps: CrewDeps, logger: Logger, disposers: Array<() => void
   };
 }
 
-function logStart(deps: CrewDeps, ctx: CrewContext, night: Night, resumed: boolean, lock: CrewLock): void {
+function logStart(deps: CrewDeps, ctx: CrewContext, start: NightStart, lock: CrewLock): void {
+  const { night, resumed, expired } = start;
   const { config } = deps;
   ctx.logger.event("crew", undefined, "start", `crew started (mode ${config.mode}, fixer ${config.fixer})`, {
     mode: config.mode,
@@ -90,6 +91,10 @@ function logStart(deps: CrewDeps, ctx: CrewContext, night: Night, resumed: boole
   if (lock.previousDied) {
     const pid = lock.previous?.pid;
     ctx.logger.event("crew", undefined, "crash", `previous crew${pid === undefined ? "" : ` (pid ${pid})`} died without a clean stop`);
+  }
+  if (expired !== undefined) {
+    const since = new Date(expired.startedAt).toISOString();
+    ctx.logger.event("crew", undefined, "expired", `previous night ${expired.date} never stopped cleanly (started ${since})`);
   }
   if (resumed) {
     const since = new Date(night.startedAt).toISOString();
@@ -176,7 +181,8 @@ async function runWithTimers(deps: CrewDeps, ctx: CrewContext, signal: AbortSign
 
 async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
   const { config, clock } = deps;
-  const { night, resumed } = beginNight({ nightDir: config.nightDir, clock });
+  const start = beginNight({ nightDir: config.nightDir, clock, maxMs: config.nightMaxMs });
+  const { night } = start;
   const logger = createLogger({ dir: join(config.runsDir, night.date), clock });
   const disposers: Array<() => void> = [
     () => {
@@ -185,7 +191,7 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
   ];
   try {
     const ctx = openContext(deps, logger, disposers);
-    logStart(deps, ctx, night, resumed, lock);
+    logStart(deps, ctx, start, lock);
     recoverQueue(ctx);
     const signal = deps.signal ?? new AbortController().signal;
     const reason = await runWithTimers(deps, ctx, signal);
