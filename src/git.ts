@@ -217,7 +217,8 @@ export function parseStatus(output: string): string[] {
       if (original !== undefined && original !== "") files.add(original);
     }
   }
-  return [...files].filter((file) => !isNodeModules(file)).sort();
+  // localeCompare gives a stable, locale-aware order; callers treat the list as a set, so byte order is not needed.
+  return [...files].filter((file) => !isNodeModules(file)).sort((a, b) => a.localeCompare(b));
 }
 
 /** Every changed file, untracked ones included (Tirion's `apply_patch` can create a file), minus the `node_modules` junction. */
