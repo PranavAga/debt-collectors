@@ -20,6 +20,23 @@ export class FixerAbortedError extends Error {
   }
 }
 
+/** What `ProviderUnavailableError.message` starts with; the job loop looks for it in a failed step's error. */
+export const PROVIDER_UNAVAILABLE_TEXT = "ollama unreachable after";
+
+/**
+ * Tirion kept exiting 75 (the provider is unreachable) until the back-off ran out. The job loop treats it
+ * like an abort for that job: state, attempt and lease are kept, and the job is resumed later.
+ */
+export class ProviderUnavailableError extends Error {
+  readonly tries: number;
+
+  constructor(tries: number) {
+    super(`${PROVIDER_UNAVAILABLE_TEXT} ${tries} tries`);
+    this.name = "ProviderUnavailableError";
+    this.tries = tries;
+  }
+}
+
 export type StubOptions = {
   delayMs: number;
   signal: AbortSignal;

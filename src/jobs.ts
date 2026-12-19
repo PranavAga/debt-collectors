@@ -1,4 +1,6 @@
 import type { CrewContext } from "./crew.ts";
+import { PROVIDER_UNAVAILABLE_TEXT } from "./fixer-stub.ts";
+import type { AgentWorkflowRunOutput } from "@future-agi/omega-core";
 import type { Lease } from "./ledger.ts";
 import type { OwnedLock } from "./mutex.ts";
 import type { JobRunner } from "./runner.ts";
@@ -50,6 +52,15 @@ async function abandonStranded(ctx: CrewContext, ports: JobLoopPorts, job: Job, 
   }
 }
 
+/** The text of a step error that says the model provider stayed unreachable (`ollama unreachable after <n> tries`), if there is one. */
+function unreachableText(result: Pick<AgentWorkflowRunOutput, "steps">): string | undefined {
+  for (const step of result.steps) {
+    const at = step.error?.indexOf(PROVIDER_UNAVAILABLE_TEXT) ?? -1;
+    if (at >= 0) return step.error?.slice(at);
+  }
+  return undefined;
+}
+
 async function drive(ctx: CrewContext, ports: JobLoopPorts, lease: Lease, job: Job): Promise<Job | undefined> {
   const { key } = job;
   if (isResume(job)) ctx.logger.event("crew", key, "resume", `resume ${key} at ${job.state}`);
@@ -60,6 +71,13 @@ async function drive(ctx: CrewContext, ports: JobLoopPorts, lease: Lease, job: J
     if (ctx.signal.aborted) return undefined;
     const after = ctx.store.get(key) ?? job;
     if (isTerminal(after.state)) return after;
+    const unreachable = unreachableText(result);
+    if (unreachable !== undefined) {
+      // Not the job's fault: it keeps its state, attempt and lease for a later start, and the breaker hears of one failure.
+      ctx.logger.event("crew", key, "incident", unreachable);
+      ctx.jobEnded(key, "ABANDONED");
+      return undefined;
+    }
     const why = isIndeterminate(result) ? "a step's external effect is indeterminate" : (result.statusReason ?? "the workflow failed");
     const detail = result.steps.find((step) => step.error !== undefined)?.error;
     return await abandonStranded(ctx, ports, after, `${why}${detail === undefined ? "" : `: ${detail}`}`);

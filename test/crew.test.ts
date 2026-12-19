@@ -649,6 +649,31 @@ describe("the job loop", () => {
     expect(events(s).filter((e) => e.step === "ABANDONED").map((e) => e.job)).toEqual(["K1", "K2"]);
   });
 
+  it("keeps a job whose provider stayed unreachable: state and lease kept, an incident logged, one failure for the breaker", async () => {
+    const s = setup({ once: true });
+    const before = abandoned.length;
+    const ended: string[] = [];
+    let state: string | undefined;
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1", "FIXING");
+      const jobEnded = ctx.jobEnded.bind(ctx);
+      ctx.jobEnded = (key, endState) => {
+        ended.push(`${key}:${endState}`);
+        jobEnded(key, endState);
+      };
+      return fakeRunner((job) => {
+        state = ctx.store.get(job.key)?.state;
+        return output("failed", "job_fix: ollama unreachable after 15 tries");
+      });
+    });
+    expect(state).toBe("FIXING");
+    expect(abandoned).toHaveLength(before);
+    expect(events(s).filter((e) => e.step === "incident").map((e) => e.msg)).toEqual(["ollama unreachable after 15 tries"]);
+    expect(events(s).some((e) => e.step === "interrupted" && e.job === "K1")).toBe(true);
+    expect(ended).toEqual(["K1:ABANDONED"]);
+    expect(newLedger(s.config.nightDir, s.clock).items("failed")).toEqual([]);
+  });
+
   it("still ends the job when the cleanup itself fails, and says so", async () => {
     const s = setup({ once: true });
     let state: string | undefined;

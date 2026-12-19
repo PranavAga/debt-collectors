@@ -7,6 +7,8 @@ const GIT_ENV = { GIT_TERMINAL_PROMPT: "0" } as const;
 const GIT_TIMEOUT_MS = 60_000;
 const NETWORK_TIMEOUT_MS = 180_000;
 const NODE_MODULES = "node_modules";
+/** Folders Tirion may create inside its working folder. They are not part of a fix. */
+export const TOOL_FOLDERS: readonly string[] = [".tirion", ".agents"];
 
 type ExitedResult = Extract<RunResult, { status: "exited" }>;
 
@@ -254,7 +256,8 @@ export async function resetTo(runner: CommandRunner, worktree: string, sha: stri
   const staleLock = await removeStaleIndexLock(runner, worktree);
   await git(runner, worktree, ["reset", "--hard", sha]);
   // `-e node_modules` keeps `clean` away from the junction; it never gets `-x`.
-  await git(runner, worktree, ["clean", "-fd", "-e", NODE_MODULES]);
+  // `-e` also keeps Tirion's own folders, so a rerun of the same session finds it (the Gatekeeper ignores them).
+  await git(runner, worktree, ["clean", "-fd", "-e", NODE_MODULES, ...TOOL_FOLDERS.flatMap((folder) => ["-e", folder])]);
   return staleLock;
 }
 
@@ -324,14 +327,19 @@ function splitNul(output: string): string[] {
   return output.split("\0").filter((name) => name !== "");
 }
 
+function inToolFolder(path: string): boolean {
+  return TOOL_FOLDERS.some((folder) => path === folder || path.startsWith(`${folder}/`));
+}
+
 /**
  * Every file that differs from `baseSha`: tracked changes (committed or not) and untracked files,
- * minus the `node_modules` junction. Unlike `changedFiles` it still sees a fix after it is committed.
+ * minus the `node_modules` junction and the untracked files under Tirion's `.tirion/` and `.agents/`.
+ * Unlike `changedFiles` it still sees a fix after it is committed.
  */
 export async function changedPaths(runner: CommandRunner, worktree: string, baseSha: string): Promise<string[]> {
   const tracked = await git(runner, worktree, ["diff", "--name-only", "-z", baseSha, "--"]);
   const untracked = await git(runner, worktree, ["ls-files", "--others", "--exclude-standard", "-z"]);
-  const files = new Set([...splitNul(tracked), ...splitNul(untracked)]);
+  const files = new Set([...splitNul(tracked), ...splitNul(untracked).filter((path) => !inToolFolder(path))]);
   return [...files].filter((file) => !isNodeModules(file)).sort((a, b) => a.localeCompare(b));
 }
 
@@ -349,6 +357,13 @@ export async function changedLineCount(runner: CommandRunner, worktree: string, 
 
 export type Commit = { sha: string; committed: boolean };
 
+/** Who a commit is made as. Passed with `-c`, so it never depends on the machine's git config. */
+export type CommitAuthor = { readonly name: string; readonly email: string };
+
+function identityArgs(author: CommitAuthor | undefined): string[] {
+  return author === undefined ? [] : ["-c", `user.name=${author.name}`, "-c", `user.email=${author.email}`];
+}
+
 /**
  * Stages exactly `files` and commits them. Never `add -A`: the junction's `node_modules` is ignored by
  * the target's `.gitignore`, and git refuses a pathspec that names an ignored path. With nothing to
@@ -359,12 +374,13 @@ export async function commitFiles(
   worktree: string,
   files: readonly string[],
   message: string,
+  author?: CommitAuthor,
 ): Promise<Commit> {
   if (files.length === 0) throw new Error("commitFiles needs at least one file");
   await git(runner, worktree, ["add", "--", ...files]);
   const staged = await tryGit(runner, worktree, ["diff", "--cached", "--quiet"]);
   if (staged.code === 0) return { sha: await headSha(runner, worktree), committed: false };
-  await git(runner, worktree, ["commit", "-m", message]);
+  await git(runner, worktree, [...identityArgs(author), "commit", "-m", message]);
   return { sha: await headSha(runner, worktree), committed: true };
 }
 

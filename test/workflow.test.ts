@@ -177,10 +177,12 @@ type World = {
   wsDiff: string;
   failRemove: boolean;
   failDiff: boolean;
+  /** One answer per eslint run, in order; `eslint` answers when it is empty. */
+  eslintQueue: Reply[];
 };
 
 function newWorld(): World {
-  return { added: false, calls: [], text: TEXT, eslint: {}, wsDiff: RAW_DIFF, failRemove: false, failDiff: false };
+  return { added: false, calls: [], text: TEXT, eslint: {}, wsDiff: RAW_DIFF, failRemove: false, failDiff: false, eslintQueue: [] };
 }
 
 /** A fake git and target: the worktree comes into being on `git worktree add`, and every check passes unless told otherwise. */
@@ -202,6 +204,7 @@ function worldRunner(config: NightConfig, world: World): FakeRunner {
       writeFileSync(join(path, FILE), world.text);
       world.added = true;
     }
+    if (line.startsWith("git reset --hard")) writeFileSync(join(String(call.options.cwd), FILE), world.text);
     if (line.startsWith("git worktree remove")) {
       if (world.failRemove) return { code: 128, stderr: "locked" };
       world.added = false;
@@ -212,7 +215,7 @@ function worldRunner(config: NightConfig, world: World): FakeRunner {
     if (line.startsWith("git diff --no-color")) return world.failDiff ? { code: 128, stderr: "bad tree" } : { stdout: "ABANDON DIFF" };
     if (line === "git diff --cached --quiet") return { code: 1 };
     if (line === "git rev-parse HEAD") return { stdout: "c0ffee0000\n" };
-    if (line.includes("eslint.js")) return world.eslint;
+    if (line.includes("eslint.js")) return world.eslintQueue.shift() ?? world.eslint;
     if (line.includes("sonar-eslint-report.js")) writeFileSync(call.args[1] ?? "", "[]");
     return undefined;
   });
@@ -305,7 +308,7 @@ describe("buildJobWorkflow", () => {
   it("only knows local mode in M5", () => {
     expect(() => buildJobWorkflow("merge")).toThrow("has no job workflow yet");
     expect(() => buildJobWorkflow("label-only")).toThrow("no job workflow");
-    expect(buildJobWorkflow("local").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "check", "finish", "final"]);
+    expect(buildJobWorkflow("local").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "finish", "final"]);
   });
 });
 
@@ -322,7 +325,9 @@ describe("the job workflow", () => {
     expect(t.events().find((e) => e.step === "LOCAL_DONE")?.msg).toContain("are kept");
     expect(readFileSync(join(worktreePath(t.config.worktreeDir, 1), FILE), "utf8")).toBe("const a = parseFloat(y);\nconst b = Number.parseInt(x);\n");
     expect(readFileSync(join(t.config.nightDir, "checks", "K1-a1", "raw.diff"), "utf8")).toBe(RAW_DIFF);
-    expect(t.world.calls).toContain("git commit -m Fix typescript:S7773 in src/main/a.ts (SonarQube K1)");
+    expect(t.world.calls).toContain(
+      "git -c user.name=Debt Collectors -c user.email=night-shift@debt-collectors.invalid commit -m Fix typescript:S7773 in src/main/a.ts (SonarQube K1)",
+    );
     expect(t.world.calls.some((line) => line.includes("worktree remove") || line.includes("push") || line.includes("ls-remote"))).toBe(false);
     expect(t.lock.holder()).toBeUndefined();
   });
@@ -352,11 +357,11 @@ describe("the job workflow", () => {
     const result = await t.go();
     expect(result.status).toBe("succeeded"); // the workflow itself ran to its end
     expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: `line 2 of ${FILE} has no bare parseInt/parseFloat call` });
-    expect(readFileSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"), "utf8")).toBe("ABANDON DIFF");
+    expect(readFileSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a2.diff"), "utf8")).toBe("ABANDON DIFF"); // the retry was attempt 2
     const calls = t.world.calls;
     expect(calls.some((line) => line.startsWith("git worktree remove --force"))).toBe(true);
     expect(calls.some((line) => line.includes("branch -D") || line.includes("branch -d"))).toBe(false);
-    expect(calls.some((line) => line.includes("eslint.js") || line.startsWith("git commit"))).toBe(false);
+    expect(calls.some((line) => line.includes("eslint.js") || line.includes(" commit -m"))).toBe(false);
     expect(t.lock.holder()).toBeUndefined();
   });
 
@@ -366,8 +371,8 @@ describe("the job workflow", () => {
     const t = await rig({ world });
     await t.go();
     expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: "eslint failed:   3:7  error  Replace `x`  prettier/prettier" });
-    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"))).toBe(true);
-    expect(world.calls.some((line) => line.startsWith("git commit"))).toBe(false);
+    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a2.diff"))).toBe(true);
+    expect(world.calls.some((line) => line.includes(" commit -m"))).toBe(false);
     expect(world.calls.some((line) => line.startsWith("git worktree remove"))).toBe(true);
     expect(t.events().find((e) => e.agent === "gatekeeper")?.msg).toContain("eslint failed after");
   });
@@ -392,13 +397,13 @@ describe("the job workflow", () => {
     const messages = t.events().map((e) => e.msg);
     expect(messages.some((m) => m.startsWith("could not save the diff: git diff"))).toBe(true);
     expect(messages.some((m) => m.startsWith("could not remove the worktree: git worktree remove"))).toBe(true);
-    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"))).toBe(false);
+    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a2.diff"))).toBe(false);
   });
 
   it("does nothing more for a job that already ended: a second run leaves LOCAL_DONE alone", async () => {
     const t = await rig();
     await t.go();
-    const commits = () => t.world.calls.filter((line) => line.startsWith("git commit")).length;
+    const commits = () => t.world.calls.filter((line) => line.includes(" commit -m")).length;
     expect(commits()).toBe(1);
     await t.go();
     expect(commits()).toBe(1);
@@ -417,7 +422,7 @@ describe("the job workflow", () => {
     first.abort.abort();
     expect((await running).status).toBe("failed");
     expect(first.store.get("K1")?.state).toBe("FIXING");
-    expect(first.lock.holder()).toBe("K1"); // the crew's loop frees it, as the process would have died
+    expect(first.lock.holder()).toBeUndefined(); // the fix tool frees the Fixer lock when its run is interrupted
     expect(world.calls.filter((line) => line.startsWith("git worktree add"))).toHaveLength(1);
 
     const second = await rig({ dir: first.root, world });
@@ -427,6 +432,82 @@ describe("the job workflow", () => {
     expect(second.store.get("K1")?.state).toBe("LOCAL_DONE");
     expect(world.calls.filter((line) => line.startsWith("git worktree add"))).toHaveLength(1);
     expect(second.events().some((e) => e.agent === "runner" && e.step === "resume")).toBe(true);
+  });
+
+  it("a fresh job that fails a check gets a second attempt on a reset worktree, told only the error lines", async () => {
+    const world = newWorld();
+    world.eslintQueue = [{ code: 1, stdout: "  3:7  error  Replace `x`  prettier/prettier\n" }];
+    const seen: Array<[number, string | undefined]> = [];
+    const t = await rig({
+      world,
+      fixer: (signal, run, config) => {
+        const stub = stubFixer({ delayMs: 0, signal, clock: instantClock, worktreeDir: config.worktreeDir, run });
+        return (job, attempt, feedback) => {
+          seen.push([attempt, feedback]);
+          return stub(job, attempt);
+        };
+      },
+    });
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "LOCAL_DONE", attempt: 2 });
+    expect(seen).toEqual([
+      [1, undefined],
+      [2, "  3:7  error  Replace `x`  prettier/prettier"],
+    ]);
+    expect(world.calls.filter((line) => line.startsWith("git reset --hard base1"))).toHaveLength(2);
+    const states = t.events().filter((e) => e.agent === "job" && /^[A-Z_]+$/.test(e.step)).map((e) => e.step);
+    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "RETRY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"]);
+    expect(t.events().filter((e) => e.agent === "gatekeeper").map((e) => e.msg)).toHaveLength(2);
+    expect(world.calls.filter((line) => line.includes(" commit -m"))).toHaveLength(1);
+    expect(t.lock.holder()).toBeUndefined();
+  });
+
+  it("abandons with the last attempt's error lines when both attempts fail the checks", async () => {
+    const world = newWorld();
+    world.eslintQueue = [
+      { code: 1, stdout: "  3:7  error  First  rule-a\n" },
+      { code: 1, stdout: "  5:1  error  Second  rule-b\n" },
+    ];
+    const t = await rig({ world });
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", attempt: 2, reason: "eslint failed:   5:1  error  Second  rule-b" });
+    expect(t.events().filter((e) => e.agent === "gatekeeper").map((e) => e.msg)).toHaveLength(2);
+    expect(world.calls.some((line) => line.includes(" commit -m"))).toBe(false);
+    expect(t.lock.holder()).toBeUndefined();
+  });
+
+  it("a crash during attempt 2 resumes as run a2: no checkpoint, a no-op worktree step, then attempt 2 alone", async () => {
+    const world = newWorld();
+    world.eslintQueue = [{ code: 1, stdout: "  3:7  error  Replace `x`  prettier/prettier\n" }];
+    const seen: number[] = [];
+    const fixed = "const a = parseFloat(y);\nconst b = Number.parseInt(x);\n";
+    const fixerFor = (hang: boolean) => (signal: AbortSignal, _run: FakeRunner, config: NightConfig): Fixer =>
+      async (job, attempt) => {
+        seen.push(attempt);
+        if (hang && attempt === 2) {
+          await new Promise<void>((_, reject) => {
+            signal.addEventListener("abort", () => reject(new FixerAbortedError()));
+          });
+        }
+        writeFileSync(join(worktreePath(config.worktreeDir, job.number), FILE), fixed);
+        return { status: "done", rawDiff: RAW_DIFF };
+      };
+    const first = await rig({ world, fixer: fixerFor(true) });
+    const running = first.go();
+    await waitFor(() => seen.length === 2, "attempt 2 to start");
+    first.abort.abort();
+    expect((await running).status).toBe("failed");
+    expect(first.store.get("K1")).toMatchObject({ state: "FIXING", attempt: 2 });
+
+    const second = await rig({ dir: first.root, world, fixer: fixerFor(false) });
+    expect(runIdFor(second.store.get("K1") ?? { key: "K1", attempt: 0 })).toBe("job-K1-a2");
+    expect((await second.go()).status).toBe("succeeded");
+    expect(second.store.get("K1")).toMatchObject({ state: "LOCAL_DONE", attempt: 2 });
+    expect(seen).toEqual([1, 2, 2]);
+    // Run a2 had no checkpoint: a fresh run, not a resume, and the worktree was made only once.
+    expect(second.events().some((e) => e.agent === "runner" && e.step === "resume")).toBe(false);
+    expect(world.calls.filter((line) => line.startsWith("git worktree add"))).toHaveLength(1);
+    expect(world.calls.filter((line) => line.includes(" commit -m"))).toHaveLength(1);
   });
 
   it("does not start a fix when the run is aborted while waiting for the Fixer lock", async () => {
@@ -458,8 +539,7 @@ describe("the job workflow", () => {
     await expect(call("job_worktree", "NOPE")).rejects.toThrow("unknown job NOPE");
     t.store.setState("K1", "WORKTREE_READY");
     await expect(call("job_fix", "K1")).rejects.toThrow("has no baseSha");
-    await expect(call("job_check", "K1")).rejects.toThrow("has no baseSha");
-    expect(tools.map((tl) => tl.name)).toEqual(["job_worktree", "job_fix", "job_check", "job_finish"]);
+    expect(tools.map((tl) => tl.name)).toEqual(["job_worktree", "job_fix", "job_finish"]);
     expect(tools.every((tl) => tl.annotations?.idempotent === true)).toBe(true);
   });
 });

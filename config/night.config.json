@@ -50,6 +50,14 @@
   "tirion": {
     "providerProfile": "ollama",
     "baseModel": "qwen3.5:9b-q4_K_M",
-    "numCtx": 24576
+    "numCtx": 24576,
+    "timeoutSec": 900,
+    "maxModelRequests": 15,
+    "backoffMs": 120000,
+    "maxBackoffs": 15
+  },
+  "commitAuthor": {
+    "name": "Debt Collectors",
+    "email": "night-shift@debt-collectors.invalid"
   }
 }

@@ -1,13 +1,18 @@
 # The pull-the-plug test (Windows PowerShell 5.1: no &&, ||, ternaries or ??).
-#   powershell -ExecutionPolicy Bypass -File scripts\plug-test.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts\plug-test.ps1 [-Fixer stub|tirion]
 #
-# Starts the crew in local mode with the stub Fixer, kills it (taskkill /T /F) while a job is in
-# FIXING, starts it again, and checks that the job resumes at FIXING and ends LOCAL_DONE exactly once.
+# Starts the crew in local mode with the stub Fixer (the default) or the real one (-Fixer tirion), kills it
+# (taskkill /T /F) while a job is in FIXING, starts it again, and checks that the job resumes at FIXING and
+# ends LOCAL_DONE exactly once. With -Fixer tirion it needs Ollama, waits until Tirion has made a model
+# request before the kill, and also checks that the restart reopened the same Tirion session.
 # It uses its own scratch config and folders (.night\plug-test, ..\wt-plug, branches plug/*) and never
 # touches the night's own state (.night\*.sqlite, ..\wt, night/* branches).
 # Prints "PLUG TEST: PASS" and exits 0, or "PLUG TEST: FAIL <reason>" and exits 1.
 
+param([ValidateSet("stub", "tirion")][string]$Fixer = "stub")
+
 $ErrorActionPreference = "Continue"
+$isTirion = ($Fixer -eq "tirion")
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 $parent = Split-Path -Parent $repo
@@ -43,6 +48,29 @@ function Remove-PlugWorktrees {
   }
 }
 
+# With -Fixer tirion the run needs the model: Ollama must answer before anything else happens.
+function Test-Ollama {
+  try {
+    Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 10 | Out-Null
+    return $true
+  } catch {
+    return $false
+  }
+}
+
+function Get-EventData($event, $name) {
+  if ($event.data -eq $null) { return $null }
+  return $event.data.$name
+}
+
+# The value after "--session-id" in a logged Tirion argument list.
+function Get-SessionArg($event) {
+  $args2 = @(Get-EventData $event "args")
+  $at = [array]::IndexOf($args2, "--session-id")
+  if ($at -lt 0 -or ($at + 1) -ge $args2.Count) { return $null }
+  return $args2[$at + 1]
+}
+
 function Stop-Crew {
   if ($script:crew -ne $null) {
     if (-not $script:crew.HasExited) { taskkill /T /F /PID $script:crew.Id 2>&1 | Out-Null }
@@ -59,7 +87,7 @@ function New-ScratchConfig {
   $cfg.worktreeDir = "../wt-plug"
   $cfg.branchPrefix = $branchPrefix
   $cfg.mode = "local"
-  $cfg.fixer = "stub"
+  $cfg.fixer = $Fixer
   $cfg.allowlist = @("typescript:S7773")
   $cfg.maxQueued = 1
   $cfg.maxConcurrentJobs = 1
@@ -148,7 +176,7 @@ function Test-Evidence($key) {
     $hits = Select-String -Path $file.FullName -Pattern "OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT" -SimpleMatch -Encoding UTF8
     if ($hits) { $absent += @($hits).Count }
   }
-  $sources = @($events | Where-Object { $_.step -eq "start" } | ForEach-Object { $_.data.toolJournalSource })
+  $sources = @($events | Where-Object { $_.agent -eq "crew" -and $_.step -eq "start" } | ForEach-Object { $_.data.toolJournalSource })
   $badSource = @($sources | Where-Object { $_ -ne "explicit" })
   if ($absent -gt 0) { $problems += "(c) OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT appears $absent time(s)" }
   if ($sources.Count -eq 0 -or $badSource.Count -gt 0) { $problems += "(c) toolJournalSource is not explicit (got: $($sources -join ', '))" }
@@ -178,6 +206,37 @@ function Test-Evidence($key) {
   return $problems
 }
 
+# (f) -Fixer tirion: the launch before the kill and the one after it use the same session id, and the second is a reopen.
+function Test-TirionEvidence($key) {
+  $events = Get-Events
+  $dir = Get-RunDir
+  $problems = @()
+  $session = "fix-$key-a1"
+  $first = $events | Where-Object { $_.agent -eq "tirion" -and $_.job -eq $key -and $_.step -eq "start" } | Select-Object -First 1
+  $second = $events | Where-Object { $_.agent -eq "tirion" -and $_.job -eq $key -and $_.step -eq "reopen" } | Select-Object -First 1
+  $before = if ($first -eq $null) { $null } else { Get-SessionArg $first }
+  $after = if ($second -eq $null) { $null } else { Get-SessionArg $second }
+  if ($first -eq $null) { $problems += "(f) no 'tirion $session started' line" }
+  if ($second -eq $null) { $problems += "(f) no 'tirion $session reopened' line after the restart" }
+  if ($before -ne $session) { $problems += "(f) the first launch's --session-id is '$before', not '$session'" }
+  if ($after -ne $session) { $problems += "(f) the second launch's --session-id is '$after', not '$session'" }
+  Say "(f) --session-id before the kill: $before; after it: $after; second launch logged: $(if ($second -eq $null) { '(none)' } else { $second.msg })"
+  $held = @($events | Where-Object { $_.step -eq "incident" -and $_.msg -like "*still held after a kill*" })
+  if ($held.Count -gt 0) { Say "(f) NOTE: a launch was refused because the session was still held ($($held.Count) line(s))" }
+  $resultFile = Join-Path $dir "tirion\$key-a1.json"
+  if (-not (Test-Path $resultFile)) { Say "(f) no result file at $resultFile" }
+  else {
+    $result = Get-Content $resultFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    Say "(f) result file: session_id $($result.session_id); turn_ids $(@($result.turn_ids) -join ', '); model_steps $($result.model_steps)"
+  }
+  return $problems
+}
+
+if ($isTirion -and -not (Test-Ollama)) {
+  Write-Host "PLUG TEST: FAIL ollama is not running"
+  exit 1
+}
+
 try {
   Remove-PlugWorktrees
   New-ScratchConfig
@@ -185,17 +244,25 @@ try {
   Start-Crew "first"
   $fixing = Wait-ForEvent "a job in FIXING" { param($e) $e.step -eq "FIXING" } 600
   $key = $fixing.job
+  if ($isTirion) {
+    $startedText = "tirion fix-$key-a1 started"
+    Wait-ForEvent "'$startedText'" { param($e) $e.agent -eq "tirion" -and $e.job -eq $key -and $e.msg -eq $startedText } 600 | Out-Null
+    Say "$startedText: 30 more seconds, so Tirion opens its session and makes a model request"
+    Start-Sleep -Seconds 30
+  }
   Say "job $key is in FIXING: killing the crew (taskkill /T /F /PID $($script:crew.Id))"
   Stop-Crew
   Start-Sleep -Seconds 2
 
   Start-Crew "second"
-  $ended = Wait-ForEvent "$key to end" { param($e) $e.job -eq $key -and ($e.step -eq "LOCAL_DONE" -or $e.step -eq "ABANDONED") } 900
+  $endTimeout = if ($isTirion) { 1800 } else { 900 }
+  $ended = Wait-ForEvent "$key to end" { param($e) $e.job -eq $key -and ($e.step -eq "LOCAL_DONE" -or $e.step -eq "ABANDONED") } $endTimeout
   if ($ended.step -ne "LOCAL_DONE") { throw "job $key ended $($ended.step): $($ended.msg)" }
   Say "job $key reached LOCAL_DONE after the restart"
   Stop-Crew
 
   $problems = @(Test-Evidence $key)
+  if ($isTirion) { $problems += @(Test-TirionEvidence $key) }
   if ($problems.Count -gt 0) { $script:failure = ($problems -join "; ") }
 }
 catch {

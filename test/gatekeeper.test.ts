@@ -152,6 +152,14 @@ describe("localChecks: scope (amendment 13)", () => {
     expect(errorLines(untracked)[0]).toBe("changed: notes.txt, src/a.ts");
   });
 
+  it("ignores untracked files under .tirion/ and .agents/ (Tirion's own folders), but any other untracked file still fails", async () => {
+    const tools = await setup({ untracked: ".tirion/session.json\0.agents/skills/x.md\0.tirion\0" }).check();
+    expect(failedAt(tools)).toBeUndefined();
+    const mixed = await setup({ untracked: ".tirion/session.json\0.tirionish/a.txt\0" }).check();
+    expect(failedAt(mixed)).toBe("scope");
+    expect(errorLines(mixed)[0]).toBe("changed: .tirionish/a.txt, src/a.ts");
+  });
+
   it("passes a fix that is already committed, because it diffs against the base, not git status", async () => {
     const cert = await setup().check();
     expect(failedAt(cert)).toBeUndefined();

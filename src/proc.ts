@@ -123,8 +123,27 @@ export type RunnerOptions = {
   killGraceMs?: number;
 };
 
-function systemKiller(cmd: string, args: readonly string[]): void {
+/** The real `Killer`: starts the helper and forgets it. */
+export function systemKiller(cmd: string, args: readonly string[]): void {
   execFile(cmd, [...args], { windowsHide: true }, () => undefined);
+}
+
+/**
+ * Kills a process and everything it started, given only its pid (amendment 14): `taskkill /T /F` on
+ * Windows, the process group elsewhere (the child leads its own). Returns false when the group kill
+ * failed, so the caller can fall back to killing the one process.
+ */
+export function killPidTree(pid: number, platform: NodeJS.Platform, killer: Killer): boolean {
+  if (platform === "win32") {
+    killer("taskkill", ["/T", "/F", "/PID", String(pid)]);
+    return true;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -135,15 +154,7 @@ function systemKiller(cmd: string, args: readonly string[]): void {
 function killTree(child: ChildProcess, platform: NodeJS.Platform, killer: Killer): void {
   const pid = child.pid;
   if (pid === undefined) return;
-  if (platform === "win32") {
-    killer("taskkill", ["/T", "/F", "/PID", String(pid)]);
-    return;
-  }
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-    child.kill("SIGKILL");
-  }
+  if (!killPidTree(pid, platform, killer)) child.kill("SIGKILL");
 }
 
 type Settings = { platform: NodeJS.Platform; killer: Killer; graceMs: number };

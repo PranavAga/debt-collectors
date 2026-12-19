@@ -130,6 +130,45 @@ describe("loadConfig", () => {
     expect(loadConfig(path, {}, root).tirion.exe).toBe("C:\\tools\\tirion.exe");
   });
 
+  it("reads the M6 fields: the Tirion limits and the crew's git identity", () => {
+    const config = loadConfig(REAL_CONFIG, {}, tempDir());
+    expect(config.tirion).toMatchObject({ timeoutSec: 900, maxModelRequests: 15, backoffMs: 120000, maxBackoffs: 15 });
+    expect(config.commitAuthor).toEqual({ name: "Debt Collectors", email: "night-shift@debt-collectors.invalid" });
+    expect(config.maxFixAttempts).toBe(2);
+    const { path, root } = configWith((raw) => {
+      Object.assign(raw["tirion"] as Json, { timeoutSec: 60, maxModelRequests: 3, backoffMs: 0, maxBackoffs: 1 });
+      raw["commitAuthor"] = { name: "Judge", email: "judge@example.test" };
+    });
+    expect(loadConfig(path, {}, root)).toMatchObject({
+      tirion: { timeoutSec: 60, maxModelRequests: 3, backoffMs: 0, maxBackoffs: 1 },
+      commitAuthor: { name: "Judge", email: "judge@example.test" },
+    });
+  });
+
+  it("validates the M6 fields, and says which are missing", () => {
+    const bad = configWith((raw) => {
+      Object.assign(raw["tirion"] as Json, { timeoutSec: 0, maxModelRequests: 1.5, backoffMs: -1, maxBackoffs: "many" });
+      raw["commitAuthor"] = { name: "", email: 7 };
+    });
+    expect(errorsOf(() => loadConfig(bad.path, {}, bad.root))).toEqual([
+      "tirion.timeoutSec: must be an integer >= 1",
+      "tirion.maxModelRequests: must be an integer >= 1",
+      "tirion.backoffMs: must be an integer >= 0",
+      "tirion.maxBackoffs: must be an integer >= 1",
+      "commitAuthor.name: must be a non-empty string",
+      "commitAuthor.email: must be a non-empty string",
+    ]);
+    const missing = configWith((raw) => {
+      delete (raw["tirion"] as Json)["timeoutSec"];
+      delete raw["commitAuthor"];
+    });
+    expect(errorsOf(() => loadConfig(missing.path, {}, missing.root))).toEqual([
+      "tirion.timeoutSec: is missing",
+      "commitAuthor.name: is missing",
+      "commitAuthor.email: is missing",
+    ]);
+  });
+
   it("lists every missing field", () => {
     const { path, root } = configWith((raw) => {
       delete raw["repo"];

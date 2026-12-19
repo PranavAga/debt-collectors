@@ -1,12 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineWorkflow, inputStep, outputStep, tool, toolStep } from "@future-agi/omega-core";
 import type { AgentWorkflow, JsonObject, ToolDefinition } from "@future-agi/omega-core";
 import type { Mode, NightConfig } from "./config.ts";
 import { FixerAbortedError } from "./fixer-stub.ts";
 import type { Fixer } from "./fixer-stub.ts";
-import { countRules, errorLines, localChecks } from "./gatekeeper.ts";
-import { branchFor, commitFiles, diff, ensureJunction, ensureWorktree, removeWorktree, resetTo, worktreePath } from "./git.ts";
+import { fixWithRetry, checksDirFor, RAW_DIFF_FILE } from "./fixer.ts";
+import { countRules } from "./gatekeeper.ts";
+import { branchFor, commitFiles, diff, ensureJunction, ensureWorktree, removeWorktree, worktreePath } from "./git.ts";
 import type { Logger } from "./log.ts";
 import type { OwnedLock } from "./mutex.ts";
 import type { CommandRunner } from "./proc.ts";
@@ -15,20 +16,20 @@ import type { Job, JobPatch, JobState, JobStore } from "./state.ts";
 
 export type { Fixer, FixOutcome } from "./fixer-stub.ts";
 
-export const TOOL_NAMES = { worktree: "job_worktree", fix: "job_fix", check: "job_check", finish: "job_finish" } as const;
-export const RAW_DIFF_FILE = "raw.diff";
+export const TOOL_NAMES = { worktree: "job_worktree", fix: "job_fix", finish: "job_finish" } as const;
+export { RAW_DIFF_FILE };
 
 /** Everything the job tools reach for. Tests hand in fakes; the crew hands in the real ports. */
 export type WorkflowDeps = {
   config: Pick<
     NightConfig,
-    "targetDir" | "worktreeDir" | "nightDir" | "baseBranch" | "branchPrefix" | "maxAddedLines" | "allowlist"
+    "targetDir" | "worktreeDir" | "nightDir" | "baseBranch" | "branchPrefix" | "maxAddedLines" | "allowlist" | "maxFixAttempts" | "commitAuthor"
   >;
   store: JobStore;
   logger: Logger;
   run: CommandRunner;
   fixer: Fixer;
-  /** The Fixer lock: one job in `fix` + `check` at a time. */
+  /** The Fixer lock: one job in `fix` (all its attempts and their checks) at a time. */
   lock: OwnedLock;
   /** The crew's abort signal (Ctrl+C, SIGTERM). */
   signal: AbortSignal;
@@ -48,7 +49,6 @@ export function buildJobWorkflow(mode: Mode): AgentWorkflow {
       inputStep(),
       toolStep("worktree", TOOL_NAMES.worktree, key),
       toolStep("fix", TOOL_NAMES.fix, key),
-      toolStep("check", TOOL_NAMES.check, key),
       toolStep("finish", TOOL_NAMES.finish, key),
       outputStep("final", { inputFrom: "nodes.finish.content" }),
     ],
@@ -97,9 +97,7 @@ function attemptOf(job: Job): number {
 }
 
 function checksDirOf(deps: WorkflowDeps, job: Job): string {
-  const dir = join(deps.config.nightDir, "checks", `${job.key}-a${attemptOf(job)}`);
-  mkdirSync(dir, { recursive: true });
-  return dir;
+  return checksDirFor(deps.config.nightDir, job.key, attemptOf(job));
 }
 
 function worktreeOf(deps: WorkflowDeps, job: Job): string {
@@ -205,55 +203,37 @@ async function worktreeStep(deps: WorkflowDeps, key: string): Promise<JsonObject
 async function fixStep(deps: WorkflowDeps, key: string): Promise<JsonObject> {
   const job = mustGet(deps, key);
   if (isTerminal(job.state)) return finished(job);
-  if (reached(job, "FIXED")) return { status: job.state, resumed: true };
+  if (reached(job, "TESTED")) return { status: job.state, resumed: true };
+  if (job.baseSha === undefined) throw new Error(`job ${key} has no baseSha`);
   if (!(await deps.lock.acquire(key, deps.signal))) throw new FixerAbortedError();
-  const attempt = attemptOf(job);
-  // The attempt number is stored before the Fixer starts, so a restart resumes aN, not a1 (plan problem 5).
-  const fixing = enter(deps, key, "FIXING", `fix attempt ${attempt} started`, { attempt });
-  if (fixing.baseSha === undefined) throw new Error(`job ${key} has no baseSha`);
-  // A killed Fixer may have left a half-made edit; the stub starts from the base again.
-  const staleLock = await resetTo(deps.run, worktreeOf(deps, fixing), fixing.baseSha);
-  if (staleLock !== undefined) logStaleLock(deps, key, staleLock);
-  const outcome = await deps.fixer(fixing, attempt).catch((error: unknown) => {
-    if (deps.signal.aborted) throw error;
-    return { status: "failed" as const, rawDiff: "", detail: `the Fixer crashed: ${describeError(error)}` };
-  });
-  if (outcome.status === "failed") return abandon(deps, fixing, outcome.detail ?? "the Fixer reported failure");
-  writeFileSync(join(checksDirOf(deps, fixing), RAW_DIFF_FILE), outcome.rawDiff);
-  enter(deps, key, "FIXED", `fix attempt ${attempt} finished`);
-  return { status: "FIXED", attempt };
+  try {
+    return await fixAndCommit(deps, job);
+  } finally {
+    deps.lock.release(key);
+  }
 }
 
 function commitMessage(job: Job): string {
   return `Fix ${job.rule} in ${job.file} (SonarQube ${job.key})`;
 }
 
-async function checkStep(deps: WorkflowDeps, key: string): Promise<JsonObject> {
-  const job = mustGet(deps, key);
-  if (isTerminal(job.state)) return finished(job);
-  if (reached(job, "TESTED")) return { status: job.state, resumed: true };
-  if (job.baseSha === undefined) throw new Error(`job ${key} has no baseSha`);
-  if (!(await deps.lock.acquire(key, deps.signal))) throw new FixerAbortedError();
-  try {
-    const dir = checksDirOf(deps, job);
-    const rawPath = join(dir, RAW_DIFF_FILE);
-    const rawDiff = existsSync(rawPath) ? readFileSync(rawPath, "utf8") : "";
-    const wt = worktreeOf(deps, job);
-    const cert = await localChecks({ wt, job, baseSha: job.baseSha, rawDiff, run: deps.run, checksDir: dir, config: deps.config });
-    const flakySuites = [...new Set([...job.flakySuites, ...cert.flakySuites])];
-    const checked = deps.store.patch(key, { timings: { ...job.timings, ...cert.timings }, flakySuites });
-    const timings = Object.entries(cert.timings).map(([name, ms]) => `${name} ${ms} ms`).join(", ");
-    if (cert.verdict === "fail") {
-      const lines = errorLines(cert);
-      deps.logger.event("gatekeeper", key, "check", `${cert.failedCheck} failed after ${timings}`, { lines });
-      return await abandon(deps, checked, `${cert.failedCheck} failed: ${lines.join(" | ")}`);
-    }
-    const commit = await commitFiles(deps.run, wt, [checked.file], commitMessage(checked));
-    enter(deps, key, "TESTED", `local checks passed (${timings}); committed ${commit.sha.slice(0, 10)}`);
-    return { status: "TESTED", sha: commit.sha };
-  } finally {
-    deps.lock.release(key);
-  }
+/** Both attempts and their checks, under the Fixer lock; a verified fix is committed, anything else abandons the job. */
+async function fixAndCommit(deps: WorkflowDeps, job: Job): Promise<JsonObject> {
+  const { key } = job;
+  const result = await fixWithRetry(job, {
+    config: deps.config,
+    store: deps.store,
+    logger: deps.logger,
+    run: deps.run,
+    fixer: deps.fixer,
+    signal: deps.signal,
+    enter: (state, msg, patch) => enter(deps, key, state, msg, patch),
+  });
+  const checked = mustGet(deps, key);
+  if (!result.verified) return abandon(deps, checked, result.reason);
+  const commit = await commitFiles(deps.run, worktreeOf(deps, checked), [checked.file], commitMessage(checked), deps.config.commitAuthor);
+  enter(deps, key, "TESTED", `local checks passed (${result.timings}); committed ${commit.sha.slice(0, 10)}`);
+  return { status: "TESTED", attempt: checked.attempt, sha: commit.sha };
 }
 
 function finishStep(deps: WorkflowDeps, key: string): JsonObject {
@@ -277,12 +257,11 @@ function jobTool(name: string, description: string, execute: (key: string) => Pr
   }) as unknown as ToolDefinition;
 }
 
-/** The four tools of the job workflow, ready for a `ToolRegistry`. All are idempotent. */
+/** The three tools of the job workflow, ready for a `ToolRegistry`. All are idempotent. */
 export function createJobTools(deps: WorkflowDeps): ToolDefinition[] {
   return [
     jobTool(TOOL_NAMES.worktree, "Make or reuse the job's worktree and branch; store baseSha and the before counts.", (key) => worktreeStep(deps, key)),
-    jobTool(TOOL_NAMES.fix, "Run the Fixer on the job's worktree.", (key) => fixStep(deps, key)),
-    jobTool(TOOL_NAMES.check, "Run the Gatekeeper's local checks and commit the fix.", (key) => checkStep(deps, key)),
+    jobTool(TOOL_NAMES.fix, "Run the Fixer and the Gatekeeper's local checks (one retry), then commit a verified fix.", (key) => fixStep(deps, key)),
     jobTool(TOOL_NAMES.finish, "End the job in local mode, keeping the worktree and branch.", (key) => finishStep(deps, key)),
   ];
 }

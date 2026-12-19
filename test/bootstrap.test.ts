@@ -53,12 +53,14 @@ describe("runMain", () => {
     expect(existsSync(join(cwd, ".night", "checkpoints.sqlite"))).toBe(true);
   });
 
-  it("says plainly that the tirion Fixer is not built yet, and runs no job", async () => {
-    const { cwd, env } = project();
+  it("wires the tirion Fixer's job loop too, in local mode, with no 'not built yet' notice", async () => {
+    const { cwd, errors, env } = project();
     expect(await runMain(["--once"], env)).toBe(0);
+    expect(errors).toEqual([]);
     const log = readFileSync(join(cwd, "runs", "2026-12-19", "run.log"), "utf8");
-    expect(log).toContain("fixer tirion is not built yet (M6)");
-    expect(existsSync(join(cwd, ".night", "journal.sqlite"))).toBe(false);
+    expect(log).toContain("crew started (mode local, fixer tirion, tool journal explicit)");
+    expect(log).not.toContain("not built yet");
+    expect(existsSync(join(cwd, ".night", "journal.sqlite"))).toBe(true);
   });
 
   it("--scout-only boots, scans once through the injected ports, and stops cleanly", async () => {

@@ -212,7 +212,7 @@ describe("resetTo", () => {
     expect(runner.calls.map((c) => [c.cmd, c.args, c.options.cwd])).toEqual([
       ["git", ["rev-parse", "--git-path", "index.lock"], "/wt/7"],
       ["git", ["reset", "--hard", "abc"], "/wt/7"],
-      ["git", ["clean", "-fd", "-e", "node_modules"], "/wt/7"],
+      ["git", ["clean", "-fd", "-e", "node_modules", "-e", ".tirion", "-e", ".agents"], "/wt/7"],
     ]);
   });
 
@@ -350,6 +350,25 @@ describe("commitFiles", () => {
       ["rev-parse", "HEAD"],
     ]);
     expect(runner.calls.every((c) => c.options.cwd === "/wt/7")).toBe(true);
+  });
+
+  it("carries the crew's git identity as -c options, so a machine without user.name still commits", async () => {
+    const runner = createFakeRunner((line) => {
+      if (line === "git diff --cached --quiet") return { code: 1 };
+      if (line === "git rev-parse HEAD") return { stdout: "newsha\n" };
+      return undefined;
+    });
+    const author = { name: "Debt Collectors", email: "night-shift@debt-collectors.invalid" };
+    await commitFiles(runner, "/wt/7", ["src/a.ts"], "fix: S7773", author);
+    expect(runner.calls.map((c) => c.args)).toContainEqual([
+      "-c",
+      "user.name=Debt Collectors",
+      "-c",
+      "user.email=night-shift@debt-collectors.invalid",
+      "commit",
+      "-m",
+      "fix: S7773",
+    ]);
   });
 
   it("commits nothing, and says so, when there is nothing staged", async () => {

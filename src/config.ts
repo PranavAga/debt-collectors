@@ -56,11 +56,22 @@ export type NightConfig = {
   readonly breaker: { readonly threshold: number; readonly pauseMs: number };
   readonly model: { readonly baseUrl: string; readonly model: string; readonly timeoutMs: number };
   readonly tirion: {
+    /** Path to `tirion.exe`; when unset the Fixer looks in `%LOCALAPPDATA%\Programs\tirion`, then on PATH. */
     readonly exe?: string;
     readonly providerProfile: string;
     readonly baseModel: string;
     readonly numCtx: number;
+    /** Tirion's own `--timeout`, in seconds. */
+    readonly timeoutSec: number;
+    /** Tirion's `--max-model-requests`. */
+    readonly maxModelRequests: number;
+    /** How long to wait before rerunning a Tirion that found the provider unreachable (exit 75). */
+    readonly backoffMs: number;
+    /** Exit-75 reruns in a row before the Fixer gives up for now. */
+    readonly maxBackoffs: number;
   };
+  /** The git identity of the crew's commits, so a machine without `user.name` / `user.email` still commits. */
+  readonly commitAuthor: { readonly name: string; readonly email: string };
 };
 
 /** Values from the command line. They replace the file's values before validation. */
@@ -189,7 +200,12 @@ function readServices(r: Reader) {
       providerProfile: r.str("tirion.providerProfile"),
       baseModel: r.str("tirion.baseModel"),
       numCtx: r.int("tirion.numCtx", 1),
+      timeoutSec: r.int("tirion.timeoutSec", 1),
+      maxModelRequests: r.int("tirion.maxModelRequests", 1),
+      backoffMs: r.int("tirion.backoffMs", 0),
+      maxBackoffs: r.int("tirion.maxBackoffs", 1),
     },
+    commitAuthor: { name: r.str("commitAuthor.name"), email: r.str("commitAuthor.email") },
   };
 }
 

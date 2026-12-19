@@ -8,7 +8,11 @@ import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig, parseArgs } from "./confi
 import type { NightConfig } from "./config.ts";
 import { startCrew } from "./crew.ts";
 import type { CrewContext, CrewDeps, JobHooks } from "./crew.ts";
+import { createFixer } from "./fixer.ts";
 import { stubFixer } from "./fixer-stub.ts";
+import type { Fixer } from "./fixer-stub.ts";
+import { runTirion } from "./tirion.ts";
+import type { TirionDeps } from "./tirion.ts";
 import { createJobTick } from "./jobs.ts";
 import { createOwnedLock } from "./mutex.ts";
 import { createJobRunner } from "./runner.ts";
@@ -55,17 +59,29 @@ function scoutHook(config: NightConfig, env: MainEnv, clock: Clock): NonNullable
   });
 }
 
-const TIRION_NOTICE =
-  "fixer tirion is not built yet (M6): Scout fills the queue but no job runs; use --fixer stub with --mode local";
+/** The Fixer the config names: the stub (local mode only), or Tirion with its prompt, back-off and prettier. */
+function buildFixer(config: NightConfig, clock: Clock, ctx: CrewContext, run: CommandRunner): Fixer {
+  if (config.fixer === "stub") {
+    return stubFixer({ delayMs: config.stub.delayMs, signal: ctx.signal, clock, worktreeDir: config.worktreeDir, run });
+  }
+  const tirionDeps: TirionDeps = { config, env: process.env, logger: ctx.logger, nightDir: config.nightDir };
+  return createFixer({
+    config,
+    logger: ctx.logger,
+    run,
+    signal: ctx.signal,
+    clock,
+    tirion: (input) => runTirion(tirionDeps, input),
+  });
+}
 
-/** The job loop: the stub Fixer, the job tools, and the durable runner (journal and checkpoints in the night folder). */
+/** The job loop: the Fixer, the job tools, and the durable runner (journal and checkpoints in the night folder). */
 async function jobHooks(config: NightConfig, env: MainEnv, clock: Clock, ctx: CrewContext): Promise<JobHooks> {
-  if (config.fixer !== "stub") return { notice: TIRION_NOTICE };
   const run = env.runner ?? execRunner();
   const lock = createOwnedLock();
   const journalStore = await SqliteOmegaDurableTaskJournalStore.open(join(config.nightDir, "journal.sqlite"));
   const checkpoints = openCheckpointStore(join(config.nightDir, "checkpoints.sqlite"), () => clock.now());
-  const fixer = stubFixer({ delayMs: config.stub.delayMs, signal: ctx.signal, clock, worktreeDir: config.worktreeDir, run });
+  const fixer = buildFixer(config, clock, ctx, run);
   const tools = new ToolRegistry();
   const deps: WorkflowDeps = { config, store: ctx.store, logger: ctx.logger, run, fixer, lock, signal: ctx.signal };
   for (const tool of createJobTools(deps)) {
