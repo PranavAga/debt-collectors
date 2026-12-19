@@ -1,12 +1,19 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { AgentWorkflowRunOutput } from "@future-agi/omega-core";
 import { startCrew } from "../src/crew.ts";
+import { createJobTick } from "../src/jobs.ts";
+import { createOwnedLock } from "../src/mutex.ts";
+import type { OwnedLock } from "../src/mutex.ts";
+import type { JobRunner } from "../src/runner.ts";
+import { JOB_STATES } from "../src/state.ts";
+import type { Job, JobState } from "../src/state.ts";
 import type { CrewContext, CrewDeps } from "../src/crew.ts";
 import type { ConfigOverrides } from "../src/config.ts";
 import { CrewLockedError } from "../src/safety.ts";
 import { EVENING, createFakeClock } from "./helpers/fakeClock.ts";
-import { ISSUE } from "./helpers/ledgerKit.ts";
+import { ISSUE, newLedger } from "./helpers/ledgerKit.ts";
 import { tempConfig, tempDir } from "./helpers/project.ts";
 
 const MIN = 60_000;
@@ -16,6 +23,7 @@ type Setup = ReturnType<typeof setup>;
 type LogEvent = { agent: string; job: string; step: string; msg: string; data?: Record<string, unknown> };
 
 function setup(overrides: ConfigOverrides = {}, root: string = tempDir()) {
+  abandoned.length = 0;
   const config = tempConfig(overrides, root);
   const clock = createFakeClock();
   const abort = new AbortController();
@@ -434,5 +442,366 @@ describe("startCrew", () => {
     writeFileSync(join(s.config.nightDir, "crew.lock"), "garbage");
     await startCrew(s.deps);
     expect(events(s).find((e) => e.step === "crash")?.msg).toBe("previous crew died without a clean stop");
+  });
+
+  it("--scout-only exits 1 with scan-failed when the boot scan failed, and still ends the night", async () => {
+    const s = setup({ scoutOnly: true });
+    const result = await startCrew({
+      ...s.deps,
+      rescan: async () => {
+        throw new Error("sonar is down");
+      },
+    });
+    expect(result).toMatchObject({ exitCode: 1, reason: "scan-failed" });
+    expect(lines(s).at(-1)).toContain("crew stopped (scan-failed)");
+    expect(readNight(s).endedAt).toBeDefined();
+  });
+
+  it("a normal run still carries on after a failed boot scan", async () => {
+    const s = setup({ once: true });
+    const result = await startCrew({
+      ...s.deps,
+      rescan: async () => {
+        throw new Error("sonar is down");
+      },
+    });
+    expect(result).toMatchObject({ exitCode: 0, reason: "once" });
+  });
+
+  it("hands the abort signal to the context, and logs the tool journal source, a notice and closes the hooks", async () => {
+    const s = setup({ once: true });
+    let seen: AbortSignal | undefined;
+    let closed = 0;
+    await startCrew({
+      ...s.deps,
+      jobs: async () => ({
+        journalSource: "explicit",
+        notice: "a notice",
+        tick: async (ctx) => {
+          seen = ctx.signal;
+        },
+        close: () => {
+          closed += 1;
+        },
+      }),
+    });
+    expect(seen).toBe(s.abort.signal);
+    expect(closed).toBe(1);
+    const start = events(s).find((e) => e.step === "start");
+    expect(start?.msg).toBe("crew started (mode local, fixer tirion, tool journal explicit)");
+    expect(start?.data).toMatchObject({ toolJournalSource: "explicit" });
+    expect(events(s).find((e) => e.step === "notice")?.msg).toBe("a notice");
+  });
+
+  it("does not build the job loop for --scout-only", async () => {
+    const s = setup({ scoutOnly: true });
+    let built = 0;
+    await startCrew({
+      ...s.deps,
+      jobs: async () => {
+        built += 1;
+        return undefined;
+      },
+    });
+    expect(built).toBe(0);
+  });
+});
+
+// ---- the job loop ----------------------------------------------------------------------------
+
+type Fake = {
+  runner: JobRunner;
+  calls: string[];
+  lock: OwnedLock;
+  /** Replaces the default cleanup (which ends the job ABANDONED and logs the event, as the workflow's does). */
+  abandon?: (key: string, reason: string) => Promise<Job>;
+};
+
+const abandoned: Array<[string, string]> = [];
+
+const CHAIN: JobState[] = ["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"];
+
+/** Moves the job through the states a real run would, ending in `last`. */
+function walk(ctx: CrewContext, key: string, last: JobState, reason?: string): void {
+  if (last === "ABANDONED") {
+    ctx.store.setState(key, last, { reason: reason ?? "abandoned" });
+    return;
+  }
+  for (const state of CHAIN) {
+    if (state === last) break;
+    if (JOB_STATES.indexOf(ctx.store.get(key)?.state ?? "TRIAGED") < JOB_STATES.indexOf(state)) ctx.store.setState(key, state);
+  }
+  ctx.store.setState(key, last, reason === undefined ? {} : { reason });
+}
+
+function output(status: "succeeded" | "failed", error?: string): AgentWorkflowRunOutput {
+  return { status, steps: error === undefined ? [] : [{ error }] } as unknown as AgentWorkflowRunOutput;
+}
+
+/** Queues `key` as the Scout would: TRIAGED in the store, then in the queue; `at` moves it further along. */
+function seed(ctx: CrewContext, key: string, at: JobState = "TRIAGED"): void {
+  ctx.store.upsert({ ...ISSUE, key });
+  ctx.store.setState(key, "TRIAGED");
+  for (const state of ["CLAIMED", "WORKTREE_READY", "FIXING"] as const) {
+    if (JOB_STATES.indexOf(at) >= JOB_STATES.indexOf(state)) ctx.store.setState(key, state);
+  }
+  ctx.ledger.enqueue(key, {});
+}
+
+function loopCrew(s: Setup, ctxHook: (ctx: CrewContext) => Fake, extra: Partial<CrewDeps> = {}) {
+  return startCrew({
+    ...s.deps,
+    jobs: async (ctx) => {
+      const fake = ctxHook(ctx);
+      const abandon =
+        fake.abandon ??
+        (async (key: string, reason: string) => {
+          abandoned.push([key, reason]);
+          ctx.logger.event("job", key, "ABANDONED", reason);
+          return ctx.store.setState(key, "ABANDONED", { reason });
+        });
+      return { tick: createJobTick({ runner: fake.runner, lock: fake.lock, abandon }), journalSource: "explicit" };
+    },
+    ...extra,
+  });
+}
+
+function fakeRunner(run: (job: Pick<Job, "key" | "attempt" | "state">) => Promise<AgentWorkflowRunOutput> | AgentWorkflowRunOutput, lock = createOwnedLock()): Fake {
+  const calls: string[] = [];
+  const runner: JobRunner = {
+    journalSource: "explicit",
+    runOrResume: async (job) => {
+      calls.push(job.key);
+      return run(job as Job);
+    },
+  };
+  return { runner, calls, lock };
+}
+
+describe("the job loop", () => {
+  it("runs a queued job to LOCAL_DONE, writing the store before the queue (amendment 7)", async () => {
+    const s = setup({ once: true });
+    const order: string[] = [];
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1", "TRIAGED");
+      const complete = ctx.ledger.complete;
+      ctx.ledger.complete = (leaseId) => {
+        order.push(`queue complete, store says ${ctx.store.get("K1")?.state}`);
+        return complete(leaseId);
+      };
+      return fakeRunner((job) => {
+        order.push(`run at ${ctx.store.get(job.key)?.state}`);
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(order).toEqual(["run at CLAIMED", "queue complete, store says LOCAL_DONE"]);
+    expect(count(s, "resume")).toBe(0); // a job at TRIAGED is started, not resumed
+  });
+
+  it("logs `resume <key> at <state>` for a job that was already past CLAIMED", async () => {
+    const s = setup({ once: true });
+    let seen: string | undefined;
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1", "FIXING");
+      return fakeRunner((job) => {
+        seen = ctx.store.get(job.key)?.state;
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(seen).toBe("FIXING");
+    expect(events(s).some((e) => e.step === "resume" && e.msg === "resume K1 at FIXING")).toBe(true);
+  });
+
+  it("settles an abandoned job as failed in the queue and counts it for the breaker", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return fakeRunner((job) => {
+        walk(ctx, job.key, "ABANDONED", "eslint failed: bad");
+        return output("succeeded");
+      });
+    });
+    expect(newLedger(s.config.nightDir, s.clock).items("failed")).toMatchObject([{ key: "K1", lastError: "eslint failed: bad" }]);
+  });
+
+  it("abandons a job whose run ended without a terminal state, naming the step's error", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner((job) => {
+        if (job.key === "K2") return output("failed", "push is started; its external effect is indeterminate");
+        return output("failed", "worktree: boom");
+      });
+    });
+    const incidents = events(s).filter((e) => e.step === "incident").map((e) => e.msg);
+    expect(incidents).toEqual([
+      "the workflow failed: worktree: boom",
+      "a step's external effect is indeterminate: push is started; its external effect is indeterminate",
+    ]);
+    // Each goes through the cleanup path and logs an ABANDONED event, which the plug test waits for.
+    expect(abandoned).toEqual([
+      ["K1", "the workflow failed: worktree: boom"],
+      ["K2", "a step's external effect is indeterminate: push is started; its external effect is indeterminate"],
+    ]);
+    expect(events(s).filter((e) => e.step === "ABANDONED").map((e) => e.job)).toEqual(["K1", "K2"]);
+  });
+
+  it("still ends the job when the cleanup itself fails, and says so", async () => {
+    const s = setup({ once: true });
+    let state: string | undefined;
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      const fake = fakeRunner(() => output("failed", "worktree: boom"));
+      fake.abandon = () => Promise.reject(new Error("worktree is locked"));
+      ctx.ledger.abandon = () => {
+        state = ctx.store.get("K1")?.state;
+        return { ok: true };
+      };
+      return fake;
+    });
+    expect(state).toBe("ABANDONED");
+    expect(events(s).map((e) => e.msg)).toContain("cleanup failed: worktree is locked");
+  });
+
+  it("abandons a job whose run threw, and a queue item that has no job", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      ctx.ledger.enqueue("GHOST", {});
+      return fakeRunner(() => {
+        throw new Error("git exploded");
+      });
+    });
+    const incidents = events(s).filter((e) => e.step === "incident").map((e) => e.msg);
+    expect(incidents).toContain("the workflow crashed: git exploded");
+    expect(incidents).toContain("a queue item has no job in the job store; abandoned in the queue");
+  });
+
+  it("settles a leased job that is already terminal in the store without running it", async () => {
+    const s = setup({ once: true });
+    const fake = { calls: [] as string[] };
+    await loopCrew(
+      s,
+      (ctx) => {
+        seed(ctx, "K1", "FIXING");
+        const inner = fakeRunner(() => output("succeeded"));
+        fake.calls = inner.calls;
+        return inner;
+      },
+      {
+        // The boot scan runs after the queue is repaired, so the job turns terminal behind the queue's back.
+        rescan: async (ctx) => {
+          walk(ctx, "K1", "LOCAL_DONE");
+        },
+      },
+    );
+    expect(fake.calls).toEqual([]);
+    expect(newLedger(s.config.nightDir, s.clock).items("done").map((i) => i.key)).toEqual(["K1"]);
+  });
+
+  it("logs a queue settlement the queue refused", async () => {
+    const s = setup({ once: true });
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      ctx.ledger.complete = () => ({ ok: false, code: "unknown_lease" });
+      return fakeRunner((job) => {
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(events(s).find((e) => e.step === "settle")?.msg).toBe("the queue refused the LOCAL_DONE settlement: unknown_lease");
+  });
+
+  it("STOP in the middle of a job lets it finish, leases nothing more, then parks", async () => {
+    const s = setup();
+    s.deps.config = { ...s.config, maxConcurrentJobs: 1 };
+    const result = await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner((job) => {
+        touchStop(s);
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(result).toMatchObject({ reason: "stop-file" });
+    const after = newLedger(s.config.nightDir, s.clock);
+    expect(after.items("done").map((i) => i.key)).toEqual(["K1"]);
+    expect(after.items("queued").map((i) => i.key)).toEqual(["K2"]);
+  });
+
+  it("an abort in the middle of a job leaves the state and the lease for the next start", async () => {
+    const s = setup();
+    const lock = createOwnedLock();
+    const result = await loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      return fakeRunner(async (job) => {
+        await lock.acquire(job.key);
+        ctx.store.setState(job.key, "WORKTREE_READY");
+        ctx.store.setState(job.key, "FIXING");
+        s.abort.abort();
+        return output("failed", "interrupted");
+      }, lock);
+    });
+    expect(result).toMatchObject({ exitCode: 0, reason: "signal" });
+    expect(lock.holder()).toBeUndefined();
+    expect(events(s).find((e) => e.step === "interrupted")?.msg).toContain("interrupted at FIXING");
+    // The lease was never settled, so the next start finds the job where it was.
+    const again = setup({ once: true }, s.root);
+    const seen: string[] = [];
+    await loopCrew(again, (ctx) => {
+      return fakeRunner((job) => {
+        seen.push(`${job.key}@${ctx.store.get(job.key)?.state}`);
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+    });
+    expect(seen).toEqual(["K1@FIXING"]);
+  });
+
+  it("an abort that makes the run throw is not an abandon either", async () => {
+    const s = setup();
+    let state: string | undefined;
+    await loopCrew(s, (ctx) => {
+      seed(ctx, "K1", "FIXING");
+      return fakeRunner((job) => {
+        s.abort.abort();
+        state = ctx.store.get(job.key)?.state;
+        throw new Error("aborted");
+      });
+    });
+    expect(state).toBe("FIXING");
+    expect(count(s, "incident")).toBe(0);
+  });
+
+  it("lets only one job into fix + check at a time (the Fixer lock), while two jobs run", async () => {
+    const s = setup({ once: true });
+    const lock = createOwnedLock();
+    const order: string[] = [];
+    const gates = new Map<string, () => void>();
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      return fakeRunner(async (job) => {
+        await lock.acquire(job.key);
+        order.push(`in ${job.key}`);
+        await new Promise<void>((resolve) => gates.set(job.key, resolve));
+        order.push(`out ${job.key}`);
+        lock.release(job.key);
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      }, lock);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(order).toEqual(["in K1"]);
+    gates.get("K1")?.();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(order).toEqual(["in K1", "out K1", "in K2"]);
+    gates.get("K2")?.();
+    await done;
+    expect(order).toEqual(["in K1", "out K1", "in K2", "out K2"]);
   });
 });

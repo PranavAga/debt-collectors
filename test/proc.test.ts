@@ -1,4 +1,5 @@
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
+import { join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ENV_ALLOWLIST, MissingCwdError, buildEnv, execRunner } from "../src/proc.ts";
 import type { RunOptions } from "../src/proc.ts";
@@ -115,6 +116,51 @@ describe("execRunner", () => {
   it("reports an argument that cannot be passed as a spawn failure, not a throw", async () => {
     const result = await execRunner()(NODE, ["bad\0arg"], { cwd: tempDir() });
     expect(result).toMatchObject({ status: "spawn-error", stdout: "", stderr: "" });
+  });
+
+  it("names a missing cwd instead of reporting `spawn git ENOENT`", async () => {
+    const missing = `${tempDir()}${sep}no${sep}such`;
+    const result = await execRunner()(NODE, ["-v"], { cwd: missing });
+    expect(result).toEqual({ status: "spawn-error", message: `cwd does not exist: ${missing}`, stdout: "", stderr: "" });
+  });
+
+  it("does not take a file for a cwd", async () => {
+    const file = join(tempDir(), "f.txt");
+    writeFileSync(file, "x");
+    expect(await execRunner()(NODE, ["-v"], { cwd: file })).toMatchObject({ status: "spawn-error" });
+  });
+
+  it("on timeout runs `taskkill /T /F /PID <pid>` on Windows, and resolves as a timeout", async () => {
+    const killed: Array<{ cmd: string; args: readonly string[] }> = [];
+    const run = execRunner(() => process.env, {
+      platform: "win32",
+      killer: (cmd, args) => {
+        killed.push({ cmd, args });
+        process.kill(Number(args[3])); // stands in for taskkill: the child dies, and the tree with it
+      },
+    });
+    const result = await run(NODE, ["-e", "setTimeout(() => {}, 60000)"], { cwd: tempDir(), timeoutMs: 300 });
+    expect(result).toMatchObject({ status: "timeout", timeoutMs: 300 });
+    expect(killed).toHaveLength(1);
+    expect(killed[0]?.cmd).toBe("taskkill");
+    expect(killed[0]?.args.slice(0, 3)).toEqual(["/T", "/F", "/PID"]);
+    expect(killed[0]?.args[3]).toMatch(/^\d+$/);
+  });
+
+  it("stops waiting after a grace period when the tree kill did not end the child", async () => {
+    const run = execRunner(() => process.env, { platform: "win32", killer: () => undefined, killGraceMs: 200 });
+    const result = await run(NODE, ["-e", "setTimeout(() => {}, 60000)"], { cwd: tempDir(), timeoutMs: 200 });
+    expect(result).toEqual({ status: "timeout", timeoutMs: 200, stdout: "", stderr: "" });
+    await new Promise((resolve) => setTimeout(resolve, 500)); // the child dies just after; Windows will not delete its cwd before
+  });
+
+  it("outside Windows kills the process group instead of calling taskkill", async () => {
+    const killer = vi.fn();
+    const run = execRunner(() => process.env, { platform: "linux", killer, killGraceMs: 200 });
+    const result = await run(NODE, ["-e", "setTimeout(() => {}, 60000)"], { cwd: tempDir(), timeoutMs: 200 });
+    expect(result.status).toBe("timeout");
+    expect(killer).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 500));
   });
 
   it("tells a failed run from one that did not run", async () => {

@@ -1,12 +1,15 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative as relativePath, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   GitError,
+  WorktreeBranchError,
+  addedLineCount,
   branchFor,
+  changedPaths,
   changedFiles,
   changedLineCount,
-  commitAll,
+  commitFiles,
   diff,
   ensureJunction,
   ensureWorktree,
@@ -15,6 +18,8 @@ import {
   remoteBranchSha,
   removeJunction,
   removeWorktree,
+  MainRepoLockError,
+  removeStaleIndexLock,
   resetTo,
   worktreePath,
 } from "../src/git.ts";
@@ -79,8 +84,13 @@ describe("ensureWorktree", () => {
     });
     const info = await ensureWorktree(runner, { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF });
     expect(info).toEqual({ path, baseSha: "oldbase", reused: true });
-    expect(runner.lines()).toEqual(["git worktree list --porcelain", "git merge-base HEAD origin/master"]);
+    expect(runner.lines()).toEqual([
+      "git worktree list --porcelain",
+      "git rev-parse --git-path index.lock",
+      "git merge-base HEAD origin/master",
+    ]);
     expect(runner.calls[1]?.options.cwd).toBe(path);
+    expect(runner.calls[2]?.options.cwd).toBe(path);
   });
 
   it("reuses the branch when its worktree folder is gone", async () => {
@@ -200,6 +210,7 @@ describe("resetTo", () => {
     const runner = createFakeRunner();
     await resetTo(runner, "/wt/7", "abc");
     expect(runner.calls.map((c) => [c.cmd, c.args, c.options.cwd])).toEqual([
+      ["git", ["rev-parse", "--git-path", "index.lock"], "/wt/7"],
       ["git", ["reset", "--hard", "abc"], "/wt/7"],
       ["git", ["clean", "-fd", "-e", "node_modules"], "/wt/7"],
     ]);
@@ -208,7 +219,76 @@ describe("resetTo", () => {
   it("does not clean when the reset fails", async () => {
     const runner = createFakeRunner((line) => (line.startsWith("git reset") ? { code: 128, stderr: "bad object" } : undefined));
     await expect(resetTo(runner, "/wt/7", "nope")).rejects.toThrow("bad object");
-    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls).toHaveLength(2); // the lock lookup, then the failed reset
+  });
+});
+
+describe("a stale index.lock in the worktree's own git dir", () => {
+  /** A fake git that reports `lock` as the worktree's index.lock. */
+  function withLockPath(targetDir: string, path: string, lock: string) {
+    return createFakeRunner((line) => {
+      if (line === "git worktree list --porcelain") return listing(targetDir, { path });
+      if (line === "git rev-parse --git-path index.lock") return { stdout: `${lock.replaceAll("\\", "/")}\n` };
+      if (line === "git merge-base HEAD origin/master") return { stdout: "oldbase\n" };
+      return undefined;
+    });
+  }
+
+  function lockIn(gitDir: string): string {
+    mkdirSync(gitDir, { recursive: true });
+    const lock = join(gitDir, "index.lock");
+    writeFileSync(lock, "");
+    return lock;
+  }
+
+  it("is removed when a resumed job reuses its worktree, and reported", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const lock = lockIn(join(targetDir, ".git", "worktrees", "7"));
+    const runner = withLockPath(targetDir, path, lock);
+    const info = await ensureWorktree(runner, { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF });
+    expect(existsSync(lock)).toBe(false);
+    expect(info).toEqual({ path, baseSha: "oldbase", reused: true, staleLock: resolve(lock) });
+  });
+
+  it("is resolved against the worktree when git prints a relative path", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const gitDir = join(targetDir, ".git", "worktrees", "7");
+    const lock = lockIn(gitDir);
+    mkdirSync(path, { recursive: true });
+    const relative = relativePath(path, lock);
+    const runner = withLockPath(targetDir, path, relative);
+    await ensureWorktree(runner, { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF });
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it("does nothing, and reports nothing, when there is no lock", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const lock = join(targetDir, ".git", "worktrees", "7", "index.lock");
+    const runner = withLockPath(targetDir, path, lock);
+    const info = await ensureWorktree(runner, { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF });
+    expect(info).toEqual({ path, baseSha: "oldbase", reused: true });
+    expect(await removeStaleIndexLock(createFakeRunner(), "/wt/7")).toBeUndefined(); // an empty answer from git
+    expect(await removeStaleIndexLock(createFakeRunner(() => ({ stdout: "somewhere/else.txt" })), "/wt/7")).toBeUndefined();
+  });
+
+  it("is removed by resetTo before the reset, which returns its path", async () => {
+    const { targetDir, path } = layout();
+    const lock = lockIn(join(targetDir, ".git", "worktrees", "7"));
+    const runner = withLockPath(targetDir, path, lock);
+    expect(await resetTo(runner, path, "abc")).toBe(resolve(lock));
+    expect(existsSync(lock)).toBe(false);
+    expect(runner.lines().slice(0, 2)).toEqual(["git rev-parse --git-path index.lock", "git reset --hard abc"]);
+  });
+
+  it("never removes the main repo's lock: it fails with a message naming the file", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const lock = lockIn(join(targetDir, ".git"));
+    const runner = withLockPath(targetDir, path, lock);
+    const options = { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF };
+    await expect(ensureWorktree(runner, options)).rejects.toBeInstanceOf(MainRepoLockError);
+    await expect(resetTo(runner, path, "abc")).rejects.toThrow(`${resolve(lock)} is outside the job's own worktree`);
+    expect(existsSync(lock)).toBe(true);
+    expect(runner.lines().some((line) => line.startsWith("git reset"))).toBe(false);
   });
 });
 
@@ -255,16 +335,16 @@ describe("diff and changedLineCount", () => {
   });
 });
 
-describe("commitAll", () => {
-  it("stages everything but node_modules and commits", async () => {
+describe("commitFiles", () => {
+  it("stages exactly the named files and commits", async () => {
     const runner = createFakeRunner((line) => {
       if (line === "git diff --cached --quiet") return { code: 1 };
       if (line === "git rev-parse HEAD") return { stdout: "newsha\n" };
       return undefined;
     });
-    expect(await commitAll(runner, "/wt/7", "fix: S7773")).toEqual({ sha: "newsha", committed: true });
+    expect(await commitFiles(runner, "/wt/7", ["src/a.ts"], "fix: S7773")).toEqual({ sha: "newsha", committed: true });
     expect(runner.calls.map((c) => c.args)).toEqual([
-      ["add", "-A", "--", ".", ":(exclude)node_modules"],
+      ["add", "--", "src/a.ts"],
       ["diff", "--cached", "--quiet"],
       ["commit", "-m", "fix: S7773"],
       ["rev-parse", "HEAD"],
@@ -274,7 +354,7 @@ describe("commitAll", () => {
 
   it("commits nothing, and says so, when there is nothing staged", async () => {
     const runner = createFakeRunner((line) => (line === "git rev-parse HEAD" ? { stdout: "headsha\n" } : undefined));
-    expect(await commitAll(runner, "/wt/7", "again")).toEqual({ sha: "headsha", committed: false });
+    expect(await commitFiles(runner, "/wt/7", ["src/a.ts"], "again")).toEqual({ sha: "headsha", committed: false });
     expect(runner.lines().some((line) => line.startsWith("git commit"))).toBe(false);
   });
 
@@ -283,7 +363,13 @@ describe("commitAll", () => {
       if (line === "git diff --cached --quiet") return { code: 1 };
       return line.startsWith("git commit") ? { code: 1, stderr: "Please tell me who you are" } : undefined;
     });
-    await expect(commitAll(runner, "/wt/7", "m")).rejects.toThrow("Please tell me who you are");
+    await expect(commitFiles(runner, "/wt/7", ["src/a.ts"], "m")).rejects.toThrow("Please tell me who you are");
+  });
+
+  it("refuses an empty file list rather than staging nothing", async () => {
+    const runner = createFakeRunner();
+    await expect(commitFiles(runner, "/wt/7", [], "m")).rejects.toThrow("needs at least one file");
+    expect(runner.calls).toEqual([]);
   });
 });
 
@@ -343,5 +429,60 @@ describe("removeWorktree", () => {
     const runner = createFakeRunner(() => ({ status: "timeout" }));
     await expect(removeWorktree(runner, { targetDir, worktreeDir, jobNumber: 7 })).rejects.toMatchObject({ kind: "timeout" });
     expect(runner.calls).toHaveLength(1);
+  });
+});
+
+describe("branch prefix and worktrees on another branch", () => {
+  it("builds the branch from the configured prefix", () => {
+    expect(branchFor("K1", "plug/")).toBe("plug/K1");
+    expect(branchFor("K1")).toBe("night/K1");
+  });
+
+  it("refuses to reuse a worktree that is on another branch (two job stores share wt\\1)", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const runner = createFakeRunner((line) => {
+      if (line === "git worktree list --porcelain") return listing(targetDir, { path });
+      return undefined;
+    });
+    const options = { targetDir, worktreeDir, jobNumber: 7, branch: "plug/AZabc123", baseRef: BASE_REF };
+    await expect(ensureWorktree(runner, options)).rejects.toBeInstanceOf(WorktreeBranchError);
+    await expect(ensureWorktree(runner, options)).rejects.toThrow(`is on branch ${BRANCH}, not plug/AZabc123`);
+    expect(runner.lines().every((line) => line === "git worktree list --porcelain")).toBe(true);
+  });
+
+  it("says so for a detached worktree too", async () => {
+    const { targetDir, worktreeDir, path } = layout();
+    const detached = `worktree ${targetDir.replaceAll("\\", "/")}\nHEAD a\nbranch refs/heads/master\n\nworktree ${path.replaceAll("\\", "/")}\nHEAD b\ndetached\n`;
+    const runner = createFakeRunner((line) => (line === "git worktree list --porcelain" ? { stdout: detached } : undefined));
+    await expect(ensureWorktree(runner, { targetDir, worktreeDir, jobNumber: 7, branch: BRANCH, baseRef: BASE_REF })).rejects.toThrow(
+      "is on a detached HEAD",
+    );
+  });
+});
+
+describe("diff against a base, by path", () => {
+  const WT = "/wt/1";
+
+  it("limits a diff to one file", async () => {
+    const runner = createFakeRunner(() => ({ stdout: "the diff" }));
+    expect(await diff(runner, WT, { baseSha: "abc", ignoreWhitespace: true, file: "src/a.ts" })).toBe("the diff");
+    expect(runner.lines()).toEqual(["git diff --no-color -w --ignore-blank-lines abc -- src/a.ts"]);
+  });
+
+  it("counts only added lines: a changed line once, a binary file as one", async () => {
+    const runner = createFakeRunner(() => ({ stdout: "3\t5\tsrc/a.ts\n-\t-\timg.png\n\n" }));
+    expect(await addedLineCount(runner, WT, { baseSha: "abc", file: "src/a.ts" })).toBe(4);
+    expect(runner.lines()).toEqual(["git diff --numstat abc -- src/a.ts"]);
+    expect(await addedLineCount(createFakeRunner(), WT, { baseSha: "abc" })).toBe(0);
+  });
+
+  it("lists tracked and untracked files against the base, without node_modules, sorted and once each", async () => {
+    const runner = createFakeRunner((line) => {
+      if (line.startsWith("git diff --name-only")) return { stdout: "src/b.ts\0src/a.ts\0" };
+      return { stdout: "src/a.ts\0notes.txt\0node_modules/x/y.js\0node_modules\0" };
+    });
+    expect(await changedPaths(runner, WT, "abc")).toEqual(["notes.txt", "src/a.ts", "src/b.ts"]);
+    expect(runner.lines()).toEqual(["git diff --name-only -z abc --", "git ls-files --others --exclude-standard -z"]);
+    expect(await changedPaths(createFakeRunner(), WT, "abc")).toEqual([]);
   });
 });

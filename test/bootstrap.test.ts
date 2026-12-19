@@ -43,6 +43,24 @@ describe("runMain", () => {
     expect(existsSync(join(cwd, "runs", "2026-12-19", "run.jsonl"))).toBe(true);
   });
 
+  it("wires the stub Fixer's job loop: the journal, the checkpoints and the tool journal source on the start line", async () => {
+    const { cwd, errors, env } = project();
+    expect(await runMain(["--mode", "local", "--fixer", "stub", "--once"], env)).toBe(0);
+    expect(errors).toEqual([]);
+    const log = readFileSync(join(cwd, "runs", "2026-12-19", "run.log"), "utf8");
+    expect(log).toContain("crew started (mode local, fixer stub, tool journal explicit)");
+    expect(existsSync(join(cwd, ".night", "journal.sqlite"))).toBe(true);
+    expect(existsSync(join(cwd, ".night", "checkpoints.sqlite"))).toBe(true);
+  });
+
+  it("says plainly that the tirion Fixer is not built yet, and runs no job", async () => {
+    const { cwd, env } = project();
+    expect(await runMain(["--once"], env)).toBe(0);
+    const log = readFileSync(join(cwd, "runs", "2026-12-19", "run.log"), "utf8");
+    expect(log).toContain("fixer tirion is not built yet (M6)");
+    expect(existsSync(join(cwd, ".night", "journal.sqlite"))).toBe(false);
+  });
+
   it("--scout-only boots, scans once through the injected ports, and stops cleanly", async () => {
     const ports = { fetch: sonarFetch({ fixable: [rawIssue("K1", "src/main/a.ts", 5)] }), runner: gitRunner(repoWith("src/main/a.ts")), provider: localModel(SAFE) };
     const { cwd, errors, env } = project({ ...ports, sonarToken: "secret-token" });
@@ -54,6 +72,12 @@ describe("runMain", () => {
     expect(ports.fetch.calls.length).toBeGreaterThan(0);
     expect(ports.fetch.calls.every((call) => call.headers["Authorization"] === "Bearer secret-token")).toBe(true);
     expect(ports.provider.calls).toBe(1);
+  });
+
+  it("--scout-only exits 1 when the boot scan fails", async () => {
+    const failing = { fetch: sonarFetch(), runner: gitRunner({}, (line) => (line === "git fetch origin master" ? { code: 128, stderr: "no network" } : undefined)) };
+    const { env } = project(failing);
+    expect(await runMain(["--scout-only"], env)).toBe(1);
   });
 
   it("sends no Authorization header without a SonarQube token", async () => {

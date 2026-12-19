@@ -13,6 +13,7 @@ import { tempConfig, tempDir } from "./helpers/project.ts";
 import { newLedger, newStore } from "./helpers/ledgerKit.ts";
 import {
   NO_ELSE_RETURN,
+  PARSE_MESSAGE,
   PREFER_TEMPLATE,
   S2699,
   S7773,
@@ -500,7 +501,7 @@ describe("scan: re-running", () => {
     s.store.upsert({ key: "K1", rule: S7773, file: A, line: 5, message: "old message" });
     const summary = await scan(s.deps);
     expect(summary).toMatchObject({ queued: 1, triageCalls: 1 });
-    expect(s.store.get("K1")).toMatchObject({ state: "TRIAGED", message: "Prefer `Number.parseInt` over `parseInt`." });
+    expect(s.store.get("K1")).toMatchObject({ state: "TRIAGED", message: "Prefer the `Number` namespace function over the global one." });
   });
 
   it("puts a TRIAGED job that is missing from the queue back (amendment 7), once", async () => {
@@ -578,6 +579,40 @@ describe("scan: git and overlap", () => {
   it("reports a failed ls-tree", async () => {
     const s = setup({ git: (line) => (line.includes("ls-tree") ? { code: 128, stderr: "fatal: not a tree" } : undefined) });
     await expect(scan(s.deps)).rejects.toThrow(/exited 128: fatal: not a tree/);
+  });
+});
+
+describe("scan: S7773 parseInt/parseFloat is safe by code", () => {
+  it("queues a plain parseInt or parseFloat issue with no model call, and logs source rule", async () => {
+    const s = setup({ fixable: [rawIssue("K1", A, 5, S7773, PARSE_MESSAGE), rawIssue("K2", B, 5, S7773, "Prefer `Number.parseFloat` over `parseFloat`.")] });
+    const summary = await scan(s.deps);
+    expect(summary).toMatchObject({ queued: 2, triageCalls: 0 });
+    expect(s.inputs).toEqual([]);
+    expect(s.store.get("K1")?.state).toBe("TRIAGED");
+    expect(s.ledger.items("queued")).toHaveLength(2);
+    expect(steps(s.logger, "triage")[0]).toMatchObject({ job: "K1", data: { verdict: "SAFE", est_lines: 1, source: "rule" } });
+  });
+
+  it("does not spend the triage budget, but still stops at a full queue", async () => {
+    const s = setup({
+      config: { triagePerScan: 1, maxQueued: 2 },
+      fixable: [rawIssue("K1", A, 5, S7773, PARSE_MESSAGE), rawIssue("K2", B, 5, S7773, PARSE_MESSAGE), rawIssue("K3", C, 5, S7773, PARSE_MESSAGE)],
+    });
+    expect(await scan(s.deps)).toMatchObject({ queued: 2, triageCalls: 0, deferred: { "queue-full": 1 } });
+  });
+
+  it("leaves isNaN and isFinite out, and still sends other S7773 messages to the model", async () => {
+    const s = setup({
+      fixable: [rawIssue("K1", A, 5, S7773, "Prefer `Number.isNaN` over `isNaN`."), rawIssue("K2", B, 5, S7773, "Use the namespace function.")],
+    });
+    expect(await scan(s.deps)).toMatchObject({ queued: 1, triageCalls: 1, skipped: { "isnan-isfinite": 1 } });
+  });
+
+  it("treats a reason longer than 200 characters as an invalid answer", async () => {
+    const long = JSON.stringify({ verdict: "SAFE", reason: "x".repeat(201), est_lines: 1 });
+    const ok = JSON.stringify({ verdict: "SAFE", reason: "x".repeat(200), est_lines: 1 });
+    const s = setup({ fixable: [rawIssue("K1", A, 5), rawIssue("K2", B, 5)], ask: modelReplies(long, ok) });
+    expect(await scan(s.deps)).toMatchObject({ queued: 1, skipped: { "triage-invalid": 1 } });
   });
 });
 

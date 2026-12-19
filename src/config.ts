@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 export const MODES = ["local", "label-only", "merge"] as const;
 export const FIXERS = ["tirion", "stub"] as const;
@@ -18,6 +18,12 @@ export type NightConfig = {
   readonly scoutOnly: boolean;
   readonly repo: string;
   readonly baseBranch: string;
+  /** Prefix of every fix branch (`night/` in the night, `plug/` in the plug test). */
+  readonly branchPrefix: string;
+  /** Job workflows running at once (the Fixer lock still lets one job fix and check at a time). */
+  readonly maxConcurrentJobs: number;
+  /** The stub Fixer: how long it pretends to work. */
+  readonly stub: { readonly delayMs: number };
   readonly targetDir: string;
   readonly worktreeDir: string;
   readonly nightDir: string;
@@ -194,6 +200,9 @@ function buildConfig(r: Reader, root: string, flags: { once: boolean; scoutOnly:
     ...flags,
     repo: r.str("repo"),
     baseBranch: r.str("baseBranch"),
+    branchPrefix: r.str("branchPrefix"),
+    maxConcurrentJobs: r.int("maxConcurrentJobs", 1),
+    stub: { delayMs: r.int("stub.delayMs", 0) },
     ...readPaths(r, root),
     allowlist: r.strs("allowlist"),
     protectedPaths: r.strs("protectedPaths"),
@@ -257,13 +266,14 @@ function definedOverrides(overrides: ConfigOverrides): RawConfig {
 }
 
 /**
- * Reads and validates the config file. Relative paths resolve against `root`, which defaults to
- * the folder that holds `config/`. Throws a ConfigError that lists every bad field.
+ * Reads and validates the config file. Relative paths resolve against `root`, which defaults to the
+ * current directory (`npm run night` always runs in the repo root), whichever folder the config file
+ * sits in. Throws a ConfigError that lists every bad field.
  */
 export function loadConfig(
   path: string,
   overrides: ConfigOverrides = {},
-  root: string = dirname(dirname(resolve(path))),
+  root: string = process.cwd(),
 ): NightConfig {
   const merged: RawConfig = { ...readJsonFile(path), ...definedOverrides(overrides) };
   const reader = createReader(merged);

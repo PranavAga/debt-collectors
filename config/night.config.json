@@ -3,6 +3,11 @@
   "fixer": "tirion",
   "repo": "PranavAga/prl-citizen-frontend",
   "baseBranch": "master",
+  "branchPrefix": "night/",
+  "maxConcurrentJobs": 2,
+  "stub": {
+    "delayMs": 60000
+  },
   "targetDir": "../target",
   "worktreeDir": "../wt",
   "nightDir": ".night",

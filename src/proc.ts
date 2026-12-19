@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import type { ChildProcess, ExecFileOptionsWithStringEncoding } from "node:child_process";
+import { statSync } from "node:fs";
 
 /** What a call needs. `cwd` is mandatory: the crew's own working directory is never used. */
 export type RunOptions = {
@@ -69,6 +71,8 @@ export const ENV_ALLOWLIST: readonly string[] = [
 ];
 
 const MAX_BUFFER = 64 * 1024 * 1024;
+/** After a tree kill, how long to wait for the child to report its exit before resolving anyway. */
+const KILL_GRACE_MS = 5000;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -88,12 +92,11 @@ export function buildEnv(parent: Env, extra: Readonly<Record<string, string>> = 
   return { ...env, ...extra };
 }
 
-type ExecError = Error & { killed?: boolean; code?: string | number };
+type ExecError = Error & { code?: string | number };
 
-function toResult(error: ExecError | null, stdout: string, stderr: string, timeoutMs: number | undefined): RunResult {
+function toResult(error: ExecError | null, stdout: string, stderr: string): RunResult {
   if (error === null) return { status: "exited", code: 0, stdout, stderr };
   if (typeof error.code === "number") return { status: "exited", code: error.code, stdout, stderr };
-  if (error.killed === true && timeoutMs !== undefined) return { status: "timeout", timeoutMs, stdout, stderr };
   const errorCode = typeof error.code === "string" ? { errorCode: error.code } : {};
   return { status: "spawn-error", message: error.message, ...errorCode, stdout, stderr };
 }
@@ -102,35 +105,124 @@ function spawnFailure(error: unknown): RunResult {
   return { status: "spawn-error", message: error instanceof Error ? error.message : String(error), stdout: "", stderr: "" };
 }
 
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Starts a helper command (such as `taskkill`) and forgets it. */
+export type Killer = (cmd: string, args: readonly string[]) => void;
+
+export type RunnerOptions = {
+  /** Defaults to `process.platform`. Windows kills a timed-out tree with `taskkill`. */
+  platform?: NodeJS.Platform;
+  killer?: Killer;
+  killGraceMs?: number;
+};
+
+function systemKiller(cmd: string, args: readonly string[]): void {
+  execFile(cmd, [...args], { windowsHide: true }, () => undefined);
+}
+
+/**
+ * Kills the child and everything it started (amendment 14). `execFile`'s own `timeout` reaches only
+ * the direct child, and once the parent is dead `taskkill /T` can no longer find its children, so
+ * the tree is killed first, from the parent down. Elsewhere the child leads its own process group.
+ */
+function killTree(child: ChildProcess, platform: NodeJS.Platform, killer: Killer): void {
+  const pid = child.pid;
+  if (pid === undefined) return;
+  if (platform === "win32") {
+    killer("taskkill", ["/T", "/F", "/PID", String(pid)]);
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
+}
+
+type Settings = { platform: NodeJS.Platform; killer: Killer; graceMs: number };
+
+function launch(
+  cmd: string,
+  args: readonly string[],
+  cwd: string,
+  options: RunOptions,
+  env: Record<string, string>,
+  settings: Settings,
+): Promise<RunResult> {
+  return new Promise<RunResult>((resolve) => {
+    let finished = false;
+    let timedOut = false;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    const finish = (result: RunResult): void => {
+      if (finished) return;
+      finished = true;
+      for (const timer of timers) clearTimeout(timer);
+      resolve(result);
+    };
+    const timeoutResult = (stdout: string, stderr: string): RunResult => ({
+      status: "timeout",
+      timeoutMs: options.timeoutMs ?? 0,
+      stdout,
+      stderr,
+    });
+    // Outside Windows the child leads its own process group, so a timeout can kill the group. (`detached` works on
+    // `execFile` at run time, but its typings omit it.)
+    const spawnOptions: ExecFileOptionsWithStringEncoding = { cwd, env, windowsHide: true, encoding: "utf8", maxBuffer: MAX_BUFFER };
+    if (settings.platform !== "win32") Object.assign(spawnOptions, { detached: true });
+    let child: ChildProcess;
+    try {
+      child = execFile(
+        cmd,
+        [...args],
+        spawnOptions,
+        (error, stdout, stderr) => {
+          finish(timedOut ? timeoutResult(stdout, stderr) : toResult(error, stdout, stderr));
+        },
+      );
+    } catch (error) {
+      finish(spawnFailure(error));
+      return;
+    }
+    if (options.timeoutMs === undefined) return;
+    timers.push(
+      setTimeout(() => {
+        timedOut = true;
+        killTree(child, settings.platform, settings.killer);
+        // If the tree kill fails the child may never report; stop waiting after a grace period.
+        timers.push(
+          setTimeout(() => {
+            child.kill("SIGKILL");
+            finish(timeoutResult("", ""));
+          }, settings.graceMs),
+        );
+      }, options.timeoutMs),
+    );
+  });
+}
+
 /**
  * The real runner, on `execFile`: no shell, `windowsHide`, the allowlisted environment. A non-zero
- * exit resolves (never throws); a timeout or a spawn failure resolves as its own result. It only
- * rejects when called without a `cwd`.
+ * exit resolves (never throws); a timeout (the whole process tree is killed), a missing `cwd` or a
+ * spawn failure resolves as its own result. It only rejects when called without a `cwd`.
  */
-export function execRunner(parentEnv: () => Env = () => process.env): CommandRunner {
+export function execRunner(parentEnv: () => Env = () => process.env, runnerOptions: RunnerOptions = {}): CommandRunner {
+  const settings: Settings = {
+    platform: runnerOptions.platform ?? process.platform,
+    killer: runnerOptions.killer ?? systemKiller,
+    graceMs: runnerOptions.killGraceMs ?? KILL_GRACE_MS,
+  };
   return (cmd, args, options) => {
     const cwd = (options as Partial<RunOptions>).cwd;
     if (typeof cwd !== "string" || cwd === "") return Promise.reject(new MissingCwdError(cmd));
-    return new Promise<RunResult>((resolve) => {
-      try {
-        execFile(
-          cmd,
-          [...args],
-          {
-            cwd,
-            env: buildEnv(parentEnv(), options.env),
-            windowsHide: true,
-            encoding: "utf8",
-            maxBuffer: MAX_BUFFER,
-            ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
-          },
-          (error, stdout, stderr) => {
-            resolve(toResult(error, stdout, stderr, options.timeoutMs));
-          },
-        );
-      } catch (error) {
-        resolve(spawnFailure(error));
-      }
-    });
+    // Without this check a missing folder surfaces as `spawn git ENOENT`, which reads like "git is not installed".
+    if (!isDirectory(cwd)) return Promise.resolve(spawnFailure(new Error(`cwd does not exist: ${cwd}`)));
+    return launch(cmd, args, cwd, options, buildEnv(parentEnv(), options.env), settings);
   };
 }

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConfigError, loadConfig, parseArgs } from "../src/config.ts";
 import { REAL_CONFIG, tempDir } from "./helpers/project.ts";
 
@@ -84,9 +84,43 @@ describe("loadConfig", () => {
     expect(loadConfig(path, { scoutOnly: true }, root).scoutOnly).toBe(true);
   });
 
-  it("defaults the root to the folder that holds config/", () => {
-    const { path, root } = configWith(() => undefined);
-    expect(loadConfig(path).runsDir).toBe(resolve(root, "runs"));
+  it("resolves relative paths against the current directory, not the config file's folder", () => {
+    const { path } = configWith(() => undefined);
+    const cwd = tempDir();
+    const spy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+    try {
+      const config = loadConfig(path);
+      expect(config.runsDir).toBe(resolve(cwd, "runs"));
+      expect(config.targetDir).toBe(resolve(cwd, "../target"));
+      expect(config.worktreeDir).toBe(resolve(cwd, "../wt"));
+      expect(config.nightDir).toBe(resolve(cwd, ".night"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("reads the job-loop fields", () => {
+    const { path, root } = configWith((raw) => {
+      raw["branchPrefix"] = "plug/";
+      raw["maxConcurrentJobs"] = 1;
+      raw["stub"] = { delayMs: 5 };
+    });
+    const config = loadConfig(path, {}, root);
+    expect([config.branchPrefix, config.maxConcurrentJobs, config.stub.delayMs]).toEqual(["plug/", 1, 5]);
+    expect(loadConfig(REAL_CONFIG, {}, root)).toMatchObject({ branchPrefix: "night/", maxConcurrentJobs: 2, stub: { delayMs: 60_000 } });
+  });
+
+  it("validates the job-loop fields", () => {
+    const { path, root } = configWith((raw) => {
+      delete raw["branchPrefix"];
+      raw["maxConcurrentJobs"] = 0;
+      raw["stub"] = { delayMs: -1 };
+    });
+    expect(errorsOf(() => loadConfig(path, {}, root))).toEqual([
+      "branchPrefix: is missing",
+      "maxConcurrentJobs: must be an integer >= 1",
+      "stub.delayMs: must be an integer >= 0",
+    ]);
   });
 
   it("keeps an optional tirion.exe", () => {

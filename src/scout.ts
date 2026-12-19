@@ -18,12 +18,14 @@ const LIST_TIMEOUT_MS = 60_000;
 const SHOW_TIMEOUT_MS = 30_000;
 /** A triage answer is about 40-80 tokens with thinking off; far more means thinking is on by mistake. */
 const MAX_EXPECTED_TOKENS = 500;
+/** The schema enforces it (Ollama's grammar honours `maxLength`); a longer `reason` is an invalid answer. */
+export const MAX_REASON_CHARS = 200;
 
 const TRIAGE_SCHEMA: JsonObject = {
   type: "object",
   properties: {
     verdict: { type: "string", enum: ["SAFE", "SKIP"] },
-    reason: { type: "string" },
+    reason: { type: "string", maxLength: MAX_REASON_CHARS },
     est_lines: { type: "integer", minimum: 0 },
   },
   required: ["verdict", "reason", "est_lines"],
@@ -139,6 +141,14 @@ function namesIsNanOrIsFinite(issue: SonarIssue): boolean {
   return issue.rule === "typescript:S7773" && (issue.message.includes("isNaN") || issue.message.includes("isFinite"));
 }
 
+/**
+ * A plain `parseInt`/`parseFloat` issue is safe by code, not by the model: a live 9b run skipped one
+ * ("does not apply here") and the skip stuck. The hard filters already removed `isNaN`/`isFinite`.
+ */
+function isPlainParse(issue: SonarIssue): boolean {
+  return issue.rule === "typescript:S7773" && (issue.message.includes("parseInt") || issue.message.includes("parseFloat"));
+}
+
 function permanent(skip: SkipReason): FilterResult {
   return { skip, permanent: true };
 }
@@ -184,7 +194,7 @@ function validateVerdict(raw: unknown): Verdict | undefined {
   const { verdict, reason, est_lines: estLines } = record;
   if (Object.keys(record).length !== 3) return undefined;
   if (verdict !== "SAFE" && verdict !== "SKIP") return undefined;
-  if (typeof reason !== "string") return undefined;
+  if (typeof reason !== "string" || reason.length > MAX_REASON_CHARS) return undefined;
   if (typeof estLines !== "number" || !Number.isInteger(estLines) || estLines < 0) return undefined;
   return { verdict, reason, est_lines: estLines };
 }
@@ -386,12 +396,31 @@ async function triageIssue(pass: Pass, job: NewJob): Promise<void> {
   applyAnswer(pass, job, result);
 }
 
+/** SAFE by rule: no model call, so it does not count toward `triagePerScan`. A full queue still holds it back. */
+function triageByRule(pass: Pass, job: NewJob): void {
+  if (pass.deps.ledger.items("queued").length >= pass.deps.config.maxQueued) {
+    bump(pass.tally.deferred, "queue-full");
+    return;
+  }
+  pass.deps.store.upsert(job);
+  pass.deps.logger.event("scout", job.key, "triage", "SAFE by rule (plain parseInt/parseFloat): est_lines 1", {
+    verdict: "SAFE",
+    est_lines: 1,
+    source: "rule",
+  });
+  queueJob(pass, job);
+}
+
 async function considerIssue(pass: Pass, issue: SonarIssue): Promise<void> {
   const job = toJob(issue, pass.deps.config.sonar.project);
   const verdict = await hardFilter(issue, pass.ctx);
   if ("skip" in verdict) {
     if (verdict.permanent) recordSkip(pass, job, verdict.skip);
     else bump(pass.tally.deferred, verdict.skip);
+    return;
+  }
+  if (isPlainParse(issue)) {
+    triageByRule(pass, job);
     return;
   }
   const blocked = triageBlock(pass);

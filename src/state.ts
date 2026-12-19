@@ -47,6 +47,8 @@ export type Job = {
   readonly reason?: string;
   readonly flakySuites: readonly string[];
   readonly timings: Readonly<Record<string, number>>;
+  /** Rule counts of the target file at `baseSha`, taken once (the Gatekeeper's "before"). */
+  readonly baseCounts?: Readonly<Record<string, number>>;
   readonly createdAt: number;
   readonly updatedAt: number;
 };
@@ -67,6 +69,7 @@ export type JobPatch = Partial<
     | "reason"
     | "flakySuites"
     | "timings"
+    | "baseCounts"
   >
 >;
 
@@ -134,6 +137,7 @@ const PATCH_COLUMNS = {
   reason: "reason",
   flakySuites: "flaky_suites",
   timings: "timings",
+  baseCounts: "base_counts",
 } as const satisfies Record<keyof JobPatch, string>;
 
 const SCHEMA = `
@@ -152,6 +156,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   reason TEXT,
   flaky_suites TEXT NOT NULL DEFAULT '[]',
   timings TEXT NOT NULL DEFAULT '{}',
+  base_counts TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -185,6 +190,7 @@ function rowToJob(row: Row): Job {
   const branch = optText(row, "branch");
   const prNumber = optInt(row, "pr_number");
   const reason = optText(row, "reason");
+  const baseCounts = optText(row, "base_counts");
   return {
     key: text(row, "key"),
     number: int(row, "number"),
@@ -200,6 +206,7 @@ function rowToJob(row: Row): Job {
     ...(reason === undefined ? {} : { reason }),
     flakySuites: JSON.parse(text(row, "flaky_suites")) as string[],
     timings: JSON.parse(text(row, "timings")) as Record<string, number>,
+    ...(baseCounts === undefined ? {} : { baseCounts: JSON.parse(baseCounts) as Record<string, number> }),
     createdAt: int(row, "created_at"),
     updatedAt: int(row, "updated_at"),
   };
@@ -223,12 +230,19 @@ function patchAssignments(patch: JobPatch): { sets: string[]; values: SQLInputVa
   return { sets, values };
 }
 
+/** A store written by an older build lacks later columns; add them in place. */
+function addMissingColumns(db: DatabaseSync): void {
+  const columns = db.prepare("PRAGMA table_info(jobs)").all().map((row) => text(row, "name"));
+  if (!columns.includes("base_counts")) db.exec("ALTER TABLE jobs ADD COLUMN base_counts TEXT");
+}
+
 /** Opens (creating if needed) the job store on `node:sqlite`. */
 export function openJobStore(path: string, now: () => number = Date.now): JobStore {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout = 5000");
   db.exec(SCHEMA);
+  addMissingColumns(db);
 
   const selectOne = db.prepare("SELECT * FROM jobs WHERE key = ?");
 

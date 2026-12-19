@@ -13,7 +13,7 @@ import type { Breaker, CrewLock, IsAlive } from "./safety.ts";
 import { openJobStore } from "./state.ts";
 import type { JobState, JobStore } from "./state.ts";
 
-export type StopReason = "once" | "scout-only" | "stop-file" | "signal" | "crash";
+export type StopReason = "once" | "scout-only" | "scan-failed" | "stop-file" | "signal" | "crash";
 export type CrewResult = { exitCode: 0 | 1; reason: StopReason; night: Night };
 
 /** What the loop hands to its hooks. */
@@ -24,8 +24,21 @@ export type CrewContext = {
   readonly store: JobStore;
   readonly ledger: Ledger;
   readonly breaker: Breaker;
+  /** Aborts on Ctrl+C or SIGTERM. It reaches the job loop, so a running Fixer can stop at once (amendment 12). */
+  readonly signal: AbortSignal;
   /** Reports how a job ended, for the circuit breaker; logs a trip. */
   jobEnded(key: string, state: JobState): void;
+};
+
+/** What the job loop gives the crew once the context is open. */
+export type JobHooks = {
+  /** One pass of the job loop per crew turn. */
+  tick?: (ctx: CrewContext) => Promise<void>;
+  /** Where the tool journal came from (`toolJournalSource`); written on the start line. */
+  journalSource?: string;
+  /** Logged right after the start line. */
+  notice?: string;
+  close?: () => void;
 };
 
 export type CrewDeps = {
@@ -41,13 +54,15 @@ export type CrewDeps = {
   tick?: (ctx: CrewContext) => Promise<void>;
   /** One Scout scan: run once at boot, then on the 30-minute timer. */
   rescan?: (ctx: CrewContext) => Promise<void>;
+  /** Builds the job loop once the logger, the job store and the queue are open. Not called for `--scout-only`. */
+  jobs?: (ctx: CrewContext) => Promise<JobHooks | undefined>;
 };
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function openContext(deps: CrewDeps, logger: Logger, disposers: Array<() => void>): CrewContext {
+function openContext(deps: CrewDeps, logger: Logger, signal: AbortSignal, disposers: Array<() => void>): CrewContext {
   const { config, clock } = deps;
   const store = openJobStore(join(config.nightDir, "jobs.sqlite"), () => clock.now());
   disposers.push(() => {
@@ -70,6 +85,7 @@ function openContext(deps: CrewDeps, logger: Logger, disposers: Array<() => void
     store,
     ledger,
     breaker,
+    signal,
     jobEnded(key, state) {
       if (!recordJobEnd(breaker, state)) return;
       const until = new Date(breaker.pausedUntil() ?? clock.now()).toISOString();
@@ -78,15 +94,17 @@ function openContext(deps: CrewDeps, logger: Logger, disposers: Array<() => void
   };
 }
 
-function logStart(deps: CrewDeps, ctx: CrewContext, start: NightStart, lock: CrewLock): void {
+function logStart(deps: CrewDeps, ctx: CrewContext, start: NightStart, lock: CrewLock, journalSource?: string): void {
   const { night, resumed, expired } = start;
   const { config } = deps;
-  ctx.logger.event("crew", undefined, "start", `crew started (mode ${config.mode}, fixer ${config.fixer})`, {
+  const journal = journalSource === undefined ? "" : `, tool journal ${journalSource}`;
+  ctx.logger.event("crew", undefined, "start", `crew started (mode ${config.mode}, fixer ${config.fixer}${journal})`, {
     mode: config.mode,
     fixer: config.fixer,
     once: config.once,
     pid: deps.pid,
     night: night.date,
+    ...(journalSource === undefined ? {} : { toolJournalSource: journalSource }),
   });
   if (lock.previousDied) {
     const pid = lock.previous?.pid;
@@ -139,14 +157,19 @@ async function rescan(deps: CrewDeps, ctx: CrewContext): Promise<void> {
   await deps.rescan?.(ctx);
 }
 
-/** The scan at boot, after the queue is repaired. A failure is logged and never stops the crew. */
-async function bootScan(deps: CrewDeps, ctx: CrewContext): Promise<void> {
-  if (deps.rescan === undefined) return;
+/**
+ * The scan at boot, after the queue is repaired. A failure is logged and the crew carries on (only
+ * `--scout-only` turns it into an exit 1). Returns whether the scan worked.
+ */
+async function bootScan(deps: CrewDeps, ctx: CrewContext): Promise<boolean> {
+  if (deps.rescan === undefined) return true;
   ctx.logger.event("scout", undefined, "boot-scan", "scan at boot");
   try {
     await deps.rescan(ctx);
+    return true;
   } catch (error) {
     ctx.logger.event("scout", undefined, "boot-scan", `failed: ${describeError(error)}`);
+    return false;
   }
 }
 
@@ -155,8 +178,11 @@ function stopReason(config: NightConfig, signal: AbortSignal): StopReason | unde
   return stopRequested(config.nightDir) ? "stop-file" : undefined;
 }
 
-async function runLoop(deps: CrewDeps, ctx: CrewContext, signal: AbortSignal): Promise<StopReason> {
+type Tick = ((ctx: CrewContext) => Promise<void>) | undefined;
+
+async function runLoop(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<StopReason> {
   const { config, clock } = deps;
+  const { signal } = ctx;
   let paused = false;
   for (;;) {
     const stop = stopReason(config, signal);
@@ -169,14 +195,14 @@ async function runLoop(deps: CrewDeps, ctx: CrewContext, signal: AbortSignal): P
     }
     if (paused) ctx.logger.event("breaker", undefined, "resume", "pause is over; carrying on");
     paused = false;
-    await deps.tick?.(ctx);
+    await tick?.(ctx);
     if (config.once) return "once";
     // A STOP that arrived during the step parks the crew now, not after the next sleep.
     if (stopReason(config, signal) === undefined) await clock.sleep(config.pollMs, signal);
   }
 }
 
-async function runWithTimers(deps: CrewDeps, ctx: CrewContext, signal: AbortSignal): Promise<StopReason> {
+async function runWithTimers(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<StopReason> {
   const { config, clock } = deps;
   const stops = [
     clock.every(config.leaseRenewMs, guarded(ctx, "lease-renew", () => { renewLeases(ctx); })),
@@ -184,10 +210,16 @@ async function runWithTimers(deps: CrewDeps, ctx: CrewContext, signal: AbortSign
     clock.every(config.rescanMs, guarded(ctx, "rescan", () => rescan(deps, ctx))),
   ];
   try {
-    return await runLoop(deps, ctx, signal);
+    return await runLoop(deps, ctx, tick);
   } finally {
     for (const stop of stops) stop();
   }
+}
+
+/** `--scout-only` stops after the boot scan, and exits 1 (`scan-failed`) when that scan failed. */
+async function finalReason(deps: CrewDeps, ctx: CrewContext, scanned: boolean, tick: Tick): Promise<StopReason> {
+  if (deps.config.scoutOnly) return scanned ? "scout-only" : "scan-failed";
+  return runWithTimers(deps, ctx, tick);
 }
 
 async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
@@ -201,14 +233,17 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
     },
   ];
   try {
-    const ctx = openContext(deps, logger, disposers);
-    logStart(deps, ctx, start, lock);
+    const ctx = openContext(deps, logger, deps.signal ?? new AbortController().signal, disposers);
+    const hooks = config.scoutOnly ? undefined : await deps.jobs?.(ctx);
+    if (hooks?.close !== undefined) disposers.push(hooks.close);
+    logStart(deps, ctx, start, lock, hooks?.journalSource);
+    if (hooks?.notice !== undefined) logger.event("crew", undefined, "notice", hooks.notice);
     recoverQueue(ctx);
-    await bootScan(deps, ctx);
-    const signal = deps.signal ?? new AbortController().signal;
-    const reason: StopReason = config.scoutOnly ? "scout-only" : await runWithTimers(deps, ctx, signal);
+    const scanned = await bootScan(deps, ctx);
+    const reason = await finalReason(deps, ctx, scanned, deps.tick ?? hooks?.tick);
     logger.event("crew", undefined, "stop", `crew stopped (${reason})`, { reason });
-    return { exitCode: 0, reason, night: endNight({ nightDir: config.nightDir, clock }) };
+    const night = endNight({ nightDir: config.nightDir, clock });
+    return { exitCode: reason === "scan-failed" ? 1 : 0, reason, night };
   } catch (error) {
     const stack = error instanceof Error ? error.stack : undefined;
     logger.event("crew", undefined, "crash", `crew crashed: ${describeError(error)}`, { stack });

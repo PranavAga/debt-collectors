@@ -1,5 +1,5 @@
-import { lstatSync, rmdirSync, unlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, lstatSync, rmSync, rmdirSync, unlinkSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import type { CommandRunner, RunResult } from "./proc.ts";
 
 /** Hand every git call this env so a missing credential fails at once instead of waiting for a prompt. */
@@ -28,9 +28,9 @@ export function worktreePath(worktreeDir: string, jobNumber: number | string): s
   return join(worktreeDir, String(jobNumber));
 }
 
-/** The branch a job works on. */
-export function branchFor(issueKey: string): string {
-  return `night/${issueKey}`;
+/** The branch a job works on: `<prefix><issueKey>`, with `night/` as the prefix unless the config says otherwise. */
+export function branchFor(issueKey: string, prefix = "night/"): string {
+  return `${prefix}${issueKey}`;
 }
 
 function describeFailure(result: RunResult): string {
@@ -73,7 +73,9 @@ function normalize(path: string): string {
   return process.platform === "win32" ? full.toLowerCase() : full;
 }
 
-type WorktreeEntry = { path: string; prunable: boolean };
+type WorktreeEntry = { path: string; prunable: boolean; branch?: string };
+
+const BRANCH_REF = "branch refs/heads/";
 
 function parseWorktrees(porcelain: string): WorktreeEntry[] {
   const entries: WorktreeEntry[] = [];
@@ -81,7 +83,12 @@ function parseWorktrees(porcelain: string): WorktreeEntry[] {
     const lines = block.split(/\r?\n/);
     const head = lines.find((line) => line.startsWith("worktree "));
     if (head === undefined) continue;
-    entries.push({ path: head.slice("worktree ".length), prunable: lines.some((line) => line.startsWith("prunable")) });
+    const branch = lines.find((line) => line.startsWith(BRANCH_REF));
+    entries.push({
+      path: head.slice("worktree ".length),
+      prunable: lines.some((line) => line.startsWith("prunable")),
+      ...(branch === undefined ? {} : { branch: branch.slice(BRANCH_REF.length) }),
+    });
   }
   return entries;
 }
@@ -117,10 +124,54 @@ export type WorktreeInfo = {
   baseSha: string;
   /** True when the worktree or its branch already existed. */
   reused: boolean;
+  /** Set when a leftover `index.lock` of this worktree was removed on the way in. */
+  staleLock?: string;
 };
 
+/** A lock that git leaves in the main repo (`target/.git/index.lock`) may belong to a person; the crew never removes it. */
+export class MainRepoLockError extends Error {
+  constructor(lock: string) {
+    super(`git's lock ${lock} is outside the job's own worktree; the crew will not remove it. Remove it by hand if no git is running in the target.`);
+    this.name = "MainRepoLockError";
+  }
+}
+
 /**
- * Creates `<worktreeDir>/<jobNumber>` on `branch`, or reuses what exists. First creation fetches
+ * Removes a leftover `index.lock` of this worktree's own git dir (`<target>/.git/worktrees/<n>/`). A
+ * kill with `taskkill /F` while git ran leaves one behind, and every later git call in the worktree
+ * then fails. Safe because the crew lock allows one crew, and only the crew runs git in `wt/<n>`.
+ * The path comes from `git rev-parse --git-path index.lock`, run in the worktree. A lock anywhere
+ * but under a `worktrees` folder throws MainRepoLockError instead of being removed. Returns the
+ * removed path, or undefined when there was none.
+ */
+export async function removeStaleIndexLock(runner: CommandRunner, worktree: string): Promise<string | undefined> {
+  const out = (await git(runner, worktree, ["rev-parse", "--git-path", "index.lock"])).trim();
+  if (out === "") return undefined;
+  const lock = resolve(worktree, out);
+  if (basename(lock) !== "index.lock" || !existsSync(lock)) return undefined;
+  if (basename(dirname(dirname(lock))) !== "worktrees") throw new MainRepoLockError(lock);
+  rmSync(lock, { force: true });
+  return lock;
+}
+
+function withLock(info: WorktreeInfo, staleLock: string | undefined): WorktreeInfo {
+  return staleLock === undefined ? info : { ...info, staleLock };
+}
+
+/** A worktree path is taken by another branch: job numbers restart at 1 in every job store, so two stores can meet here. */
+export class WorktreeBranchError extends Error {
+  constructor(path: string, found: string | undefined, wanted: string) {
+    super(
+      `worktree ${path} is on ${found === undefined ? "a detached HEAD" : `branch ${found}`}, not ${wanted}; ` +
+        "it belongs to another job store. Remove it or use another worktreeDir.",
+    );
+    this.name = "WorktreeBranchError";
+  }
+}
+
+/**
+ * Creates `<worktreeDir>/<jobNumber>` on `branch`, or reuses what exists (never a worktree that is on
+ * another branch: that throws WorktreeBranchError). First creation fetches
  * `origin` and starts from `baseRef`'s SHA. A reuse takes `baseSha` from `git merge-base`, never from
  * the current tip of `baseRef`: the base branch moves during the night, and resetting to its new tip
  * would put its changes into our diff.
@@ -130,7 +181,10 @@ export async function ensureWorktree(runner: CommandRunner, options: EnsureWorkt
   const path = worktreePath(options.worktreeDir, options.jobNumber);
   const existing = await findWorktree(runner, targetDir, path);
   if (existing !== undefined && !existing.prunable) {
-    return { path, baseSha: await mergeBase(runner, path, "HEAD", baseRef), reused: true };
+    if (existing.branch !== branch) throw new WorktreeBranchError(path, existing.branch, branch);
+    // Every resumed job passes here: clear what a kill left behind before its first git command.
+    const staleLock = await removeStaleIndexLock(runner, path);
+    return withLock({ path, baseSha: await mergeBase(runner, path, "HEAD", baseRef), reused: true }, staleLock);
   }
   if (existing !== undefined) await git(runner, targetDir, ["worktree", "prune"]);
   if (await branchExists(runner, targetDir, branch)) {
@@ -192,11 +246,16 @@ export function removeJunction(worktree: string): boolean {
   return true;
 }
 
-/** A hard reset to `sha`, then untracked files removed, so a retry starts clean. */
-export async function resetTo(runner: CommandRunner, worktree: string, sha: string): Promise<void> {
+/**
+ * A hard reset to `sha`, then untracked files removed, so a retry starts clean. A stale `index.lock`
+ * of the worktree is removed first; its path is returned when there was one.
+ */
+export async function resetTo(runner: CommandRunner, worktree: string, sha: string): Promise<string | undefined> {
+  const staleLock = await removeStaleIndexLock(runner, worktree);
   await git(runner, worktree, ["reset", "--hard", sha]);
   // `-e node_modules` keeps `clean` away from the junction; it never gets `-x`.
   await git(runner, worktree, ["clean", "-fd", "-e", NODE_MODULES]);
+  return staleLock;
 }
 
 function isNodeModules(path: string): boolean {
@@ -232,6 +291,8 @@ export type DiffOptions = {
   baseSha: string;
   /** `-w --ignore-blank-lines`. */
   ignoreWhitespace?: boolean;
+  /** Limit the diff to this path. */
+  file?: string;
 };
 
 function whitespaceFlags(options: DiffOptions): string[] {
@@ -240,7 +301,38 @@ function whitespaceFlags(options: DiffOptions): string[] {
 
 /** The tracked files' diff against `baseSha`. Untracked files are not in it: ask `changedFiles` for those. */
 export async function diff(runner: CommandRunner, worktree: string, options: DiffOptions): Promise<string> {
-  return git(runner, worktree, ["diff", "--no-color", ...whitespaceFlags(options), options.baseSha, "--"]);
+  return git(runner, worktree, ["diff", "--no-color", ...whitespaceFlags(options), options.baseSha, "--", ...pathspec(options)]);
+}
+
+function pathspec(options: DiffOptions): string[] {
+  return options.file === undefined ? [] : [options.file];
+}
+
+/** Lines added to `file` (or to everything) against `baseSha`; a changed line counts once, a binary file as one. */
+export async function addedLineCount(runner: CommandRunner, worktree: string, options: DiffOptions): Promise<number> {
+  const out = await git(runner, worktree, ["diff", "--numstat", ...whitespaceFlags(options), options.baseSha, "--", ...pathspec(options)]);
+  let total = 0;
+  for (const line of out.split(/\r?\n/)) {
+    const added = line.split("\t")[0];
+    if (added === undefined || added === "") continue;
+    total += added === "-" ? 1 : Number(added);
+  }
+  return total;
+}
+
+function splitNul(output: string): string[] {
+  return output.split("\0").filter((name) => name !== "");
+}
+
+/**
+ * Every file that differs from `baseSha`: tracked changes (committed or not) and untracked files,
+ * minus the `node_modules` junction. Unlike `changedFiles` it still sees a fix after it is committed.
+ */
+export async function changedPaths(runner: CommandRunner, worktree: string, baseSha: string): Promise<string[]> {
+  const tracked = await git(runner, worktree, ["diff", "--name-only", "-z", baseSha, "--"]);
+  const untracked = await git(runner, worktree, ["ls-files", "--others", "--exclude-standard", "-z"]);
+  const files = new Set([...splitNul(tracked), ...splitNul(untracked)]);
+  return [...files].filter((file) => !isNodeModules(file)).sort((a, b) => a.localeCompare(b));
 }
 
 /** Added plus removed lines against `baseSha`; a binary file counts as one. */
@@ -258,11 +350,18 @@ export async function changedLineCount(runner: CommandRunner, worktree: string, 
 export type Commit = { sha: string; committed: boolean };
 
 /**
- * Stages everything except the `node_modules` junction and commits it. With nothing to commit it
- * returns HEAD with `committed: false`, so a repeated step is harmless.
+ * Stages exactly `files` and commits them. Never `add -A`: the junction's `node_modules` is ignored by
+ * the target's `.gitignore`, and git refuses a pathspec that names an ignored path. With nothing to
+ * commit it returns HEAD with `committed: false`, so a repeated step is harmless.
  */
-export async function commitAll(runner: CommandRunner, worktree: string, message: string): Promise<Commit> {
-  await git(runner, worktree, ["add", "-A", "--", ".", `:(exclude)${NODE_MODULES}`]);
+export async function commitFiles(
+  runner: CommandRunner,
+  worktree: string,
+  files: readonly string[],
+  message: string,
+): Promise<Commit> {
+  if (files.length === 0) throw new Error("commitFiles needs at least one file");
+  await git(runner, worktree, ["add", "--", ...files]);
   const staged = await tryGit(runner, worktree, ["diff", "--cached", "--quiet"]);
   if (staged.code === 0) return { sha: await headSha(runner, worktree), committed: false };
   await git(runner, worktree, ["commit", "-m", message]);

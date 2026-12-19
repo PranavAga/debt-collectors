@@ -1,16 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   changedFiles,
   changedLineCount,
-  commitAll,
+  commitFiles,
   diff,
   ensureJunction,
   ensureWorktree,
+  MainRepoLockError,
   linkState,
   remoteBranchSha,
+  removeStaleIndexLock,
   removeWorktree,
   resetTo,
 } from "../src/git.ts";
@@ -112,9 +114,9 @@ describe.skipIf(!hasGit)("git helpers against a real temporary repo", () => {
     // Commit (never staging the junction), push, and find the branch on the remote.
     expect(await remoteBranchSha(runner, targetDir, BRANCH)).toBeUndefined();
     writeFileSync(join(first.path, "src", "a.ts"), "const a = 1;\nconst b = 3;\n");
-    const commit = await commitAll(runner, first.path, "fix a");
+    const commit = await commitFiles(runner, first.path, ["src/a.ts"], "fix a");
     expect(commit.committed).toBe(true);
-    expect(await commitAll(runner, first.path, "fix a")).toEqual({ sha: commit.sha, committed: false });
+    expect(await commitFiles(runner, first.path, ["src/a.ts"], "fix a")).toEqual({ sha: commit.sha, committed: false });
     expect(await git(first.path, "ls-files", "node_modules")).toBe("");
     await git(first.path, "push", "origin", BRANCH);
     expect(await remoteBranchSha(runner, targetDir, BRANCH)).toBe(commit.sha);
@@ -125,6 +127,57 @@ describe.skipIf(!hasGit)("git helpers against a real temporary repo", () => {
     expect(existsSync(first.path)).toBe(false);
     expect(await git(targetDir, "worktree", "list", "--porcelain")).not.toContain("999");
     expect(existsSync(join(shared, "marker.txt"))).toBe(true);
+    await removeWorktree(runner, options);
+  }, 120_000);
+
+  it("clears a stale index.lock left in the worktree's git dir by a kill, but never the main repo's", async () => {
+    const { targetDir, worktreeDir } = await makeRepos();
+    const options = { targetDir, worktreeDir, jobNumber: 997, branch: BRANCH, baseRef: BASE_REF };
+    const wt = await ensureWorktree(runner, options);
+    const lockPath = resolve(wt.path, await git(wt.path, "rev-parse", "--git-path", "index.lock"));
+    expect(lockPath).toContain(join(".git", "worktrees"));
+    writeFileSync(lockPath, "");
+    writeFileSync(join(wt.path, "src", "a.ts"), "const a = 9;\n");
+    // With the lock in place git itself refuses, which is what stranded the job.
+    const blocked = await runner("git", ["reset", "--hard", wt.baseSha], { cwd: wt.path, timeoutMs: 60_000 });
+    expect(blocked).toMatchObject({ status: "exited", code: 128 });
+    expect(await resetTo(runner, wt.path, wt.baseSha)).toBe(lockPath);
+    expect(existsSync(lockPath)).toBe(false);
+    expect(readFileSync(join(wt.path, "src", "a.ts"), "utf8")).toBe(ORIGINAL);
+    // The reuse path clears it too, and says which file it removed.
+    writeFileSync(lockPath, "");
+    const again = await ensureWorktree(runner, options);
+    expect(again).toMatchObject({ reused: true, staleLock: lockPath });
+    expect(existsSync(lockPath)).toBe(false);
+    // The main repo's lock is a person's business: refused, and left in place.
+    const mainLock = join(targetDir, ".git", "index.lock");
+    writeFileSync(mainLock, "");
+    const mainRepo = await runner("git", ["rev-parse", "--git-path", "index.lock"], { cwd: targetDir, timeoutMs: 60_000 });
+    expect(mainRepo).toMatchObject({ status: "exited", code: 0 });
+    await expect(removeStaleIndexLock(runner, targetDir)).rejects.toBeInstanceOf(MainRepoLockError);
+    expect(existsSync(mainLock)).toBe(true);
+    rmSync(mainLock);
+    await removeWorktree(runner, options);
+  }, 120_000);
+
+  it("commits the job's file when the target's .gitignore ignores node_modules, which the worktree holds", async () => {
+    const { targetDir, worktreeDir } = await makeRepos();
+    writeFileSync(join(targetDir, ".gitignore"), "node_modules/\n");
+    await git(targetDir, "add", ".gitignore");
+    await git(targetDir, "commit", "-m", "ignore node_modules");
+    await git(targetDir, "push", "origin", "master");
+    const options = { targetDir, worktreeDir, jobNumber: 998, branch: BRANCH, baseRef: BASE_REF };
+    const wt = await ensureWorktree(runner, options);
+    mkdirSync(join(wt.path, "node_modules"));
+    writeFileSync(join(wt.path, "node_modules", "pkg.js"), "x");
+    writeFileSync(join(wt.path, "src", "a.ts"), "const a = 1;\nconst b = 3;\n");
+    // The old pathspec, which names the ignored directory, is an error in git.
+    const old = await runner("git", ["add", "-A", "--", ".", ":(exclude)node_modules"], { cwd: wt.path, timeoutMs: 60_000 });
+    expect(old).toMatchObject({ status: "exited", code: 1 });
+    await git(wt.path, "reset");
+    const commit = await commitFiles(runner, wt.path, ["src/a.ts"], "fix a");
+    expect(commit.committed).toBe(true);
+    expect((await git(wt.path, "show", "--name-only", "--format=", "HEAD")).split(/\r?\n/)).toEqual(["src/a.ts"]);
     await removeWorktree(runner, options);
   }, 120_000);
 });

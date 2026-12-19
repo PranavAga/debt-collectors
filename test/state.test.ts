@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { JOB_STATES, TERMINAL_STATES, canTransition, isTerminal, openJobStore } from "../src/state.ts";
 import type { JobState } from "../src/state.ts";
@@ -166,5 +167,32 @@ describe("job store", () => {
     const job = store.setState(ISSUE.key, "TRIAGED");
     expect(job).toMatchObject({ createdAt: 1000, updatedAt: 2500 });
     store.close();
+  });
+});
+
+describe("job store: base counts", () => {
+  it("keeps the before counts as JSON, set once with a patch", () => {
+    const { store } = newStore();
+    store.upsert(ISSUE);
+    expect(store.get(ISSUE.key)?.baseCounts).toBeUndefined();
+    store.patch(ISSUE.key, { baseCounts: { "typescript:S7773": 2, "external_eslint_repo:prefer-template": 0 } });
+    expect(store.get(ISSUE.key)?.baseCounts).toEqual({ "typescript:S7773": 2, "external_eslint_repo:prefer-template": 0 });
+  });
+
+  it("adds the column to a store written by an older build, keeping its rows", () => {
+    const path = join(tempDir(), "old.sqlite");
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE jobs (key TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE, state TEXT NOT NULL, rule TEXT NOT NULL,
+      file TEXT NOT NULL, line INTEGER NOT NULL, message TEXT NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, base_sha TEXT, branch TEXT,
+      pr_number INTEGER, reason TEXT, flaky_suites TEXT NOT NULL DEFAULT '[]', timings TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+    old.exec("INSERT INTO jobs (key, number, state, rule, file, line, message, created_at, updated_at) VALUES ('K0', 1, 'TRIAGED', 'r', 'f.ts', 1, 'm', 1, 1)");
+    old.close();
+    const store = openJobStore(path);
+    onCleanup(() => {
+      store.close();
+    });
+    expect(store.get("K0")).toMatchObject({ state: "TRIAGED" });
+    store.patch("K0", { baseCounts: { r: 1 } });
+    expect(store.get("K0")?.baseCounts).toEqual({ r: 1 });
   });
 });

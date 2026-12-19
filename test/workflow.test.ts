@@ -1,0 +1,465 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import {
+  SqliteOmegaDurableTaskJournalStore,
+  ToolRegistry,
+  defineWorkflow,
+  inputStep,
+  outputStep,
+  tool,
+  toolStep,
+} from "@future-agi/omega-core";
+import type { AgentWorkflow, JsonObject } from "@future-agi/omega-core";
+import { describe, expect, it } from "vitest";
+import { openCheckpointStore } from "../src/checkpoints.ts";
+import type { NightConfig } from "../src/config.ts";
+import { FixerAbortedError, stubFixer } from "../src/fixer-stub.ts";
+import type { Fixer } from "../src/fixer-stub.ts";
+import { worktreePath } from "../src/git.ts";
+import { createLogger } from "../src/log.ts";
+import { createOwnedLock } from "../src/mutex.ts";
+import type { OwnedLock } from "../src/mutex.ts";
+import { createJobRunner, isIndeterminate, runIdFor } from "../src/runner.ts";
+import type { JobRunner } from "../src/runner.ts";
+import { MAIN_PATH, abandonJob, buildJobWorkflow, createJobTools, reached } from "../src/workflow.ts";
+import type { WorkflowDeps } from "../src/workflow.ts";
+import type { JobState } from "../src/state.ts";
+import { createFakeClock } from "./helpers/fakeClock.ts";
+import { createFakeRunner } from "./helpers/fakeRunner.ts";
+import type { Call, FakeRunner, Reply } from "./helpers/fakeRunner.ts";
+import { newStore } from "./helpers/ledgerKit.ts";
+import { onCleanup, tempConfig, tempDir } from "./helpers/project.ts";
+import { instantClock } from "./helpers/scoutKit.ts";
+
+function waitFor(condition: () => boolean, what: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (condition()) {
+        clearInterval(timer);
+        resolve();
+      } else if (Date.now() - started > 15_000) {
+        clearInterval(timer);
+        reject(new Error(`timed out waiting for ${what}`));
+      }
+    }, 5);
+  });
+}
+
+// ---- Omega itself: a real workflow, a kill, a resume in a new runner on the same files -------
+
+type Counts = { a: number; slow: number; c: number };
+
+/** One "process": its own stores, registry and runner, over the files in `dir`. */
+async function process(dir: string, counts: Counts, behaviour: { hang: boolean }) {
+  const journalStore = await SqliteOmegaDurableTaskJournalStore.open(join(dir, "journal.sqlite"));
+  const checkpoints = openCheckpointStore(join(dir, "checkpoints.sqlite"));
+  const tools = new ToolRegistry();
+  const idem = { idempotent: true };
+  tools.register(tool<{ key: string }, JsonObject>({ name: "t_a", description: "a", inputSchema: { key: "string" }, annotations: idem, execute: ({ key }) => ({ key, step: "a", n: ++counts.a }) }) as never);
+  tools.register(
+    tool<{ key: string }, JsonObject>({
+      name: "t_slow",
+      description: "slow",
+      inputSchema: { key: "string" },
+      annotations: idem,
+      execute: async ({ key }, context) => {
+        counts.slow += 1;
+        if (behaviour.hang) {
+          await new Promise<void>((_, reject) => context.signal?.addEventListener("abort", () => reject(new Error("killed"))));
+        }
+        return { key, step: "slow" };
+      },
+    }) as never,
+  );
+  tools.register(tool<{ key: string }, JsonObject>({ name: "t_c", description: "c", inputSchema: { key: "string" }, annotations: idem, execute: ({ key }) => ({ key, step: "c", n: ++counts.c }) }) as never);
+  const workflow: AgentWorkflow = defineWorkflow({
+    id: "probe",
+    name: "Probe",
+    steps: [
+      inputStep(),
+      toolStep("a", "t_a", { arguments: { key: "{{input.key}}" } }),
+      toolStep("slow", "t_slow", { arguments: { key: "{{input.key}}" } }),
+      toolStep("c", "t_c", { arguments: { key: "{{input.key}}" } }),
+      outputStep("final", { inputFrom: "nodes.c.content" }),
+    ],
+  }).workflow;
+  const logger = createLogger({ dir: join(dir, "logs"), clock: createFakeClock() });
+  const runner = createJobRunner({ journalStore, checkpoints, tools, workflow, logger });
+  const close = (): void => {
+    checkpoints.close();
+    journalStore.close();
+  };
+  return { runner, checkpoints, close, logger, logPath: join(dir, "logs", "run.log") };
+}
+
+describe("the job runner on a real Omega workflow", () => {
+  it("resumes after a kill at the step that was running: a finished tool is not rerun, an idempotent one runs again", async () => {
+    const dir = tempDir();
+    const counts: Counts = { a: 0, slow: 0, c: 0 };
+    const first = await process(dir, counts, { hang: true });
+    expect(first.runner.journalSource).toBe("explicit");
+    const kill = new AbortController();
+    const running = first.runner.runOrResume({ key: "K1", attempt: 1 }, kill.signal);
+    await waitFor(() => counts.slow === 1, "the slow tool to start");
+    kill.abort();
+    const killed = await running;
+    expect(killed.status).toBe("failed");
+    expect(counts).toEqual({ a: 1, slow: 1, c: 0 });
+    const saved = first.checkpoints.load(runIdFor({ key: "K1", attempt: 1 }));
+    expect(saved?.completedNodeIds).toContain("a");
+    expect(saved?.completedNodeIds).not.toContain("slow");
+    first.close();
+
+    // A new process on the same files.
+    const second = await process(dir, counts, { hang: false });
+    const resumed = await second.runner.runOrResume({ key: "K1", attempt: 1 });
+    expect(resumed.status).toBe("succeeded");
+    expect(resumed.output).toMatchObject({ step: "c" });
+    expect(counts).toEqual({ a: 1, slow: 2, c: 1 });
+    expect(readFileSync(second.logPath, "utf8")).toContain("resuming job-K1-a1 from superstep");
+    second.close();
+  });
+
+  it("gives attempt 2 a new run id, so attempt 1's journal is not replayed; attempt 0 is attempt 1", async () => {
+    expect([runIdFor({ key: "K", attempt: 0 }), runIdFor({ key: "K", attempt: 1 }), runIdFor({ key: "K", attempt: 2 })]).toEqual([
+      "job-K-a1",
+      "job-K-a1",
+      "job-K-a2",
+    ]);
+    const dir = tempDir();
+    const counts: Counts = { a: 0, slow: 0, c: 0 };
+    const p = await process(dir, counts, { hang: false });
+    expect((await p.runner.runOrResume({ key: "K1", attempt: 1 })).status).toBe("succeeded");
+    expect(counts.a).toBe(1);
+    expect((await p.runner.runOrResume({ key: "K1", attempt: 2 })).status).toBe("succeeded");
+    expect(counts).toEqual({ a: 2, slow: 2, c: 2 });
+    expect(p.checkpoints.load("job-K1-a1")?.phase).toBe("finished");
+    expect(p.checkpoints.load("job-K1-a2")?.phase).toBe("finished");
+    p.close();
+  });
+
+  it("starts a fresh run when the attempt's checkpoint is already finished", async () => {
+    const counts: Counts = { a: 0, slow: 0, c: 0 };
+    const p = await process(tempDir(), counts, { hang: false });
+    await p.runner.runOrResume({ key: "K1", attempt: 1 });
+    await p.runner.runOrResume({ key: "K1", attempt: 1 });
+    expect(counts.a).toBe(2);
+    p.close();
+  });
+});
+
+describe("isIndeterminate", () => {
+  const refused = { status: "failed", steps: [{ error: "tool push is started; its external effect is indeterminate" }] } as unknown as Parameters<typeof isIndeterminate>[0];
+
+  it("spots a step a resume refused because a non-idempotent tool was killed mid-run", () => {
+    expect(isIndeterminate(refused)).toBe(true);
+  });
+
+  it("is false for other failures, for a success, and for no steps", () => {
+    expect(isIndeterminate({ status: "failed", steps: [{ error: "ENOENT" }, {}] } as never)).toBe(false);
+    expect(isIndeterminate({ status: "succeeded", steps: refused.steps } as never)).toBe(false);
+    expect(isIndeterminate({ status: "failed", steps: [] } as never)).toBe(false);
+  });
+});
+
+// ---- the job workflow, with fake git and a real Omega runner ---------------------------------
+
+const FILE = "src/main/a.ts";
+const TEXT = "const a = parseFloat(y);\nconst b = parseInt(x);\n";
+const RAW_DIFF = "RAW DIFF (index lines dropped)";
+
+type World = {
+  added: boolean;
+  calls: string[];
+  text: string;
+  eslint: Reply;
+  wsDiff: string;
+  failRemove: boolean;
+  failDiff: boolean;
+};
+
+function newWorld(): World {
+  return { added: false, calls: [], text: TEXT, eslint: {}, wsDiff: RAW_DIFF, failRemove: false, failDiff: false };
+}
+
+/** A fake git and target: the worktree comes into being on `git worktree add`, and every check passes unless told otherwise. */
+function worldRunner(config: NightConfig, world: World): FakeRunner {
+  const listing = (): Reply => {
+    const wt = worktreePath(config.worktreeDir, 1).replaceAll("\\", "/");
+    const main = `worktree ${config.targetDir.replaceAll("\\", "/")}\nHEAD a\nbranch refs/heads/master`;
+    return { stdout: world.added ? `${main}\n\nworktree ${wt}\nHEAD b\nbranch refs/heads/night/K1\n` : `${main}\n` };
+  };
+  return createFakeRunner((line: string, call: Call) => {
+    world.calls.push(line);
+    if (line === "git worktree list --porcelain") return listing();
+    if (line.startsWith("git rev-parse --verify --quiet")) return { code: 1 };
+    if (line.startsWith("git rev-parse --verify origin")) return { stdout: "base1\n" };
+    if (line === "git merge-base HEAD origin/master") return { stdout: "base1\n" };
+    if (line.startsWith("git worktree add")) {
+      const path = call.args[4] ?? "";
+      mkdirSync(dirname(join(path, FILE)), { recursive: true });
+      writeFileSync(join(path, FILE), world.text);
+      world.added = true;
+    }
+    if (line.startsWith("git worktree remove")) {
+      if (world.failRemove) return { code: 128, stderr: "locked" };
+      world.added = false;
+    }
+    if (line.startsWith("git diff --name-only")) return { stdout: `${FILE}\0` };
+    if (line.startsWith("git diff --numstat")) return { stdout: `1\t1\t${FILE}\n` };
+    if (line.startsWith("git diff --no-color -w")) return { stdout: world.wsDiff };
+    if (line.startsWith("git diff --no-color")) return world.failDiff ? { code: 128, stderr: "bad tree" } : { stdout: "ABANDON DIFF" };
+    if (line === "git diff --cached --quiet") return { code: 1 };
+    if (line === "git rev-parse HEAD") return { stdout: "c0ffee0000\n" };
+    if (line.includes("eslint.js")) return world.eslint;
+    if (line.includes("sonar-eslint-report.js")) writeFileSync(call.args[1] ?? "", "[]");
+    return undefined;
+  });
+}
+
+async function rig(options: { dir?: string; world?: World; fixer?: (signal: AbortSignal, run: FakeRunner, config: NightConfig) => Fixer; lock?: OwnedLock } = {}) {
+  const root = options.dir ?? tempDir();
+  const config: NightConfig = { ...tempConfig({}, root), worktreeDir: join(root, "wt"), targetDir: join(root, "target") };
+  const world = options.world ?? newWorld();
+  const run = worldRunner(config, world);
+  const clock = createFakeClock();
+  const store = newStore(config.nightDir, clock);
+  const logger = createLogger({ dir: join(config.runsDir, "2026-12-19"), clock });
+  const abort = new AbortController();
+  const lock = options.lock ?? createOwnedLock();
+  const fixer = options.fixer?.(abort.signal, run, config) ?? stubFixer({ delayMs: 0, signal: abort.signal, clock: instantClock, worktreeDir: config.worktreeDir, run });
+  const tools = new ToolRegistry();
+  const deps: WorkflowDeps = { config, store, logger, run, fixer, lock, signal: abort.signal };
+  for (const t of createJobTools(deps)) tools.register(t);
+  const journalStore = await SqliteOmegaDurableTaskJournalStore.open(join(config.nightDir, "journal.sqlite"));
+  const checkpoints = openCheckpointStore(join(config.nightDir, "checkpoints.sqlite"));
+  onCleanup(() => {
+    checkpoints.close();
+    journalStore.close();
+  });
+  const runner: JobRunner = createJobRunner({ journalStore, checkpoints, tools, workflow: buildJobWorkflow("local"), logger });
+  if (store.get("K1") === undefined) {
+    store.upsert({ key: "K1", rule: "typescript:S7773", file: FILE, line: 2, message: "Prefer Number.parseInt" });
+    store.setState("K1", "TRIAGED");
+    store.setState("K1", "CLAIMED");
+  }
+  const go = () => runner.runOrResume(store.get("K1") ?? { key: "K1", attempt: 0 }, abort.signal);
+  const events = (): Array<{ agent: string; job: string; step: string; msg: string }> => {
+    const path = join(config.runsDir, "2026-12-19", "run.jsonl");
+    return existsSync(path) ? readFileSync(path, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line)) : [];
+  };
+  return { config, world, run, store, abort, lock, go, events, root, deps };
+}
+
+describe("reached", () => {
+  const at = (state: JobState) => ({ state });
+
+  it("orders only the main path: a job in FIXED has passed FIXING and not TESTED", () => {
+    expect(MAIN_PATH[0]).toBe("CLAIMED");
+    expect(MAIN_PATH.at(-1)).toBe("MERGED");
+    expect(reached(at("FIXED"), "FIXING")).toBe(true);
+    expect(reached(at("FIXED"), "FIXED")).toBe(true);
+    expect(reached(at("FIXED"), "TESTED")).toBe(false);
+    expect(reached(at("MERGED"), "FIXED")).toBe(true);
+  });
+
+  it("a job in RETRY (or any state off the path) has reached nothing, so attempt 2 runs its fix again", () => {
+    for (const state of ["RETRY", "ABANDONED", "SKIPPED", "LOCAL_DONE", "DISCOVERED", "TRIAGED"] as const) {
+      expect(reached(at(state), "FIXED"), state).toBe(false);
+      expect(reached(at(state), "CLAIMED"), state).toBe(false);
+    }
+  });
+});
+
+describe("abandonJob", () => {
+  it("ends a stranded job through the workflow's cleanup: diff saved, worktree removed, ABANDONED logged", async () => {
+    const world = newWorld();
+    const hanging = (signal: AbortSignal): Fixer => () =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new FixerAbortedError()));
+      });
+    const t = await rig({ world, fixer: (signal) => hanging(signal) });
+    const running = t.go();
+    await waitFor(() => t.store.get("K1")?.state === "FIXING", "the job to reach FIXING");
+    t.abort.abort();
+    await running;
+    const ended = await abandonJob(t.deps, "K1", "the workflow failed: boom");
+    expect(ended).toMatchObject({ state: "ABANDONED", reason: "the workflow failed: boom" });
+    expect(readFileSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"), "utf8")).toBe("ABANDON DIFF");
+    expect(world.calls.some((line) => line.startsWith("git worktree remove --force"))).toBe(true);
+    expect(t.events().filter((e) => e.step === "ABANDONED").map((e) => e.msg)).toEqual(["the workflow failed: boom"]);
+    expect(t.lock.holder()).toBeUndefined();
+  });
+
+  it("leaves a job that already ended alone", async () => {
+    const t = await rig();
+    await t.go();
+    const before = t.world.calls.length;
+    expect(await abandonJob(t.deps, "K1", "too late")).toMatchObject({ state: "LOCAL_DONE" });
+    expect(t.world.calls).toHaveLength(before);
+  });
+});
+
+describe("buildJobWorkflow", () => {
+  it("only knows local mode in M5", () => {
+    expect(() => buildJobWorkflow("merge")).toThrow("has no job workflow yet");
+    expect(() => buildJobWorkflow("label-only")).toThrow("no job workflow");
+    expect(buildJobWorkflow("local").nodes.map((n) => n.id)).toEqual(["input", "worktree", "fix", "check", "finish", "final"]);
+  });
+});
+
+describe("the job workflow", () => {
+  it("runs a job to LOCAL_DONE, logging each state, keeping the worktree and the branch", async () => {
+    const t = await rig();
+    const result = await t.go();
+    expect(result.status).toBe("succeeded");
+    const job = t.store.get("K1");
+    expect(job).toMatchObject({ state: "LOCAL_DONE", attempt: 1, baseSha: "base1", branch: "night/K1", baseCounts: { "typescript:S7773": 2 } });
+    expect(Object.keys(job?.timings ?? {})).toEqual(["scope", "size", "whitespace", "eslint", "tsc", "jest", "counts", "line"]);
+    const states = t.events().filter((e) => e.agent === "job" && /^[A-Z_]+$/.test(e.step)).map((e) => e.step);
+    expect(states).toEqual(["WORKTREE_READY", "FIXING", "FIXED", "TESTED", "LOCAL_DONE"]);
+    expect(t.events().find((e) => e.step === "LOCAL_DONE")?.msg).toContain("are kept");
+    expect(readFileSync(join(worktreePath(t.config.worktreeDir, 1), FILE), "utf8")).toBe("const a = parseFloat(y);\nconst b = Number.parseInt(x);\n");
+    expect(readFileSync(join(t.config.nightDir, "checks", "K1-a1", "raw.diff"), "utf8")).toBe(RAW_DIFF);
+    expect(t.world.calls).toContain("git commit -m Fix typescript:S7773 in src/main/a.ts (SonarQube K1)");
+    expect(t.world.calls.some((line) => line.includes("worktree remove") || line.includes("push") || line.includes("ls-remote"))).toBe(false);
+    expect(t.lock.holder()).toBeUndefined();
+  });
+
+  it("stores the before counts once, and the attempt before the Fixer starts", async () => {
+    let attemptSeen: number | undefined;
+    let storeRef: { get(key: string): { attempt: number } | undefined } | undefined;
+    const t = await rig({
+      fixer: (signal, run, config) => {
+        const stub = stubFixer({ delayMs: 0, signal, clock: instantClock, worktreeDir: config.worktreeDir, run });
+        return async (job, attempt) => {
+          attemptSeen = storeRef?.get(job.key)?.attempt;
+          return stub(job, attempt);
+        };
+      },
+    });
+    storeRef = t.store;
+    await t.go();
+    expect(attemptSeen).toBe(1);
+    expect(t.world.calls.filter((line) => line.includes("sonar-eslint-report.js"))).toHaveLength(2); // before and after
+  });
+
+  it("abandons a job whose Fixer failed: diff saved, worktree removed, branch kept, later steps do nothing", async () => {
+    const world = newWorld();
+    world.text = "const a = 1;\nconst b = 2;\n";
+    const t = await rig({ world });
+    const result = await t.go();
+    expect(result.status).toBe("succeeded"); // the workflow itself ran to its end
+    expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: `line 2 of ${FILE} has no bare parseInt/parseFloat call` });
+    expect(readFileSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"), "utf8")).toBe("ABANDON DIFF");
+    const calls = t.world.calls;
+    expect(calls.some((line) => line.startsWith("git worktree remove --force"))).toBe(true);
+    expect(calls.some((line) => line.includes("branch -D") || line.includes("branch -d"))).toBe(false);
+    expect(calls.some((line) => line.includes("eslint.js") || line.startsWith("git commit"))).toBe(false);
+    expect(t.lock.holder()).toBeUndefined();
+  });
+
+  it("abandons a job that fails a local check, with the check's error lines as the reason", async () => {
+    const world = newWorld();
+    world.eslint = { code: 1, stdout: "  3:7  error  Replace `x`  prettier/prettier\n" };
+    const t = await rig({ world });
+    await t.go();
+    expect(t.store.get("K1")).toMatchObject({ state: "ABANDONED", reason: "eslint failed:   3:7  error  Replace `x`  prettier/prettier" });
+    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"))).toBe(true);
+    expect(world.calls.some((line) => line.startsWith("git commit"))).toBe(false);
+    expect(world.calls.some((line) => line.startsWith("git worktree remove"))).toBe(true);
+    expect(t.events().find((e) => e.agent === "gatekeeper")?.msg).toContain("eslint failed after");
+  });
+
+  it("abandons with the Fixer's own words when it crashes, and when it says failed without a detail", async () => {
+    const crashed = await rig({ fixer: () => () => Promise.reject(new Error("boom")) });
+    await crashed.go();
+    expect(crashed.store.get("K1")?.reason).toBe("the Fixer crashed: boom");
+    const silent = await rig({ fixer: () => () => Promise.resolve({ status: "failed", rawDiff: "" }) });
+    await silent.go();
+    expect(silent.store.get("K1")?.reason).toBe("the Fixer reported failure");
+  });
+
+  it("keeps going when saving the diff or removing the worktree fails", async () => {
+    const world = newWorld();
+    world.text = "nothing here\n";
+    world.failRemove = true;
+    world.failDiff = true;
+    const t = await rig({ world });
+    await t.go();
+    expect(t.store.get("K1")?.state).toBe("ABANDONED");
+    const messages = t.events().map((e) => e.msg);
+    expect(messages.some((m) => m.startsWith("could not save the diff: git diff"))).toBe(true);
+    expect(messages.some((m) => m.startsWith("could not remove the worktree: git worktree remove"))).toBe(true);
+    expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a1.diff"))).toBe(false);
+  });
+
+  it("does nothing more for a job that already ended: a second run leaves LOCAL_DONE alone", async () => {
+    const t = await rig();
+    await t.go();
+    const commits = () => t.world.calls.filter((line) => line.startsWith("git commit")).length;
+    expect(commits()).toBe(1);
+    await t.go();
+    expect(commits()).toBe(1);
+    expect(t.store.get("K1")?.state).toBe("LOCAL_DONE");
+  });
+
+  it("resumes a job killed in FIXING at that step, in a new process, without making the worktree again", async () => {
+    const world = newWorld();
+    const hanging = (signal: AbortSignal): Fixer => () =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new FixerAbortedError()));
+      });
+    const first = await rig({ world, fixer: (signal) => hanging(signal) });
+    const running = first.go();
+    await waitFor(() => first.store.get("K1")?.state === "FIXING", "the job to reach FIXING");
+    first.abort.abort();
+    expect((await running).status).toBe("failed");
+    expect(first.store.get("K1")?.state).toBe("FIXING");
+    expect(first.lock.holder()).toBe("K1"); // the crew's loop frees it, as the process would have died
+    expect(world.calls.filter((line) => line.startsWith("git worktree add"))).toHaveLength(1);
+
+    const second = await rig({ dir: first.root, world });
+    expect(second.store.get("K1")?.state).toBe("FIXING");
+    const result = await second.go();
+    expect(result.status).toBe("succeeded");
+    expect(second.store.get("K1")?.state).toBe("LOCAL_DONE");
+    expect(world.calls.filter((line) => line.startsWith("git worktree add"))).toHaveLength(1);
+    expect(second.events().some((e) => e.agent === "runner" && e.step === "resume")).toBe(true);
+  });
+
+  it("does not start a fix when the run is aborted while waiting for the Fixer lock", async () => {
+    const lock = createOwnedLock();
+    await lock.acquire("other");
+    const t = await rig({ lock });
+    const running = t.go();
+    await waitFor(() => t.store.get("K1")?.state === "WORKTREE_READY", "the worktree step");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    t.abort.abort();
+    expect((await running).status).toBe("failed");
+    expect(t.store.get("K1")?.state).toBe("WORKTREE_READY");
+    expect(lock.holder()).toBe("other");
+  });
+
+  it("reports a job it cannot find, and a job with no base to compare with", async () => {
+    const t = await rig();
+    const tools = createJobTools({
+      config: t.config,
+      store: t.store,
+      logger: createLogger({ dir: join(t.root, "x"), clock: createFakeClock() }),
+      run: t.run,
+      fixer: () => Promise.reject(new Error("unused")),
+      lock: createOwnedLock(),
+      signal: t.abort.signal,
+    });
+    const named = (name: string) => tools.find((tl) => tl.name === name);
+    const call = (name: string, key: string) => Promise.resolve(named(name)?.execute({ key }, {} as never));
+    await expect(call("job_worktree", "NOPE")).rejects.toThrow("unknown job NOPE");
+    t.store.setState("K1", "WORKTREE_READY");
+    await expect(call("job_fix", "K1")).rejects.toThrow("has no baseSha");
+    await expect(call("job_check", "K1")).rejects.toThrow("has no baseSha");
+    expect(tools.map((tl) => tl.name)).toEqual(["job_worktree", "job_fix", "job_check", "job_finish"]);
+    expect(tools.every((tl) => tl.annotations?.idempotent === true)).toBe(true);
+  });
+});

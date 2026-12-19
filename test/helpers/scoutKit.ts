@@ -17,7 +17,7 @@ export const S2699 = "typescript:S2699";
 /** An issue as SonarQube's search returns it. */
 export type RawIssue = { key: string; rule: string; component: string; message: string; status: string; line?: number };
 
-export function rawIssue(key: string, file: string, line: number, rule: string = S7773, message = "Prefer `Number.parseInt` over `parseInt`."): RawIssue {
+export function rawIssue(key: string, file: string, line: number, rule: string = S7773, message = "Prefer the `Number` namespace function over the global one."): RawIssue {
   return { key, rule, component: `${PROJECT}:${file}`, message, status: "OPEN", line };
 }
 
@@ -74,6 +74,9 @@ export function repoWith(...sources: string[]): Record<string, string> {
   }
   return files;
 }
+
+/** An S7773 message that names `parseInt`: Scout queues it by rule, with no model call. */
+export const PARSE_MESSAGE = "Prefer `Number.parseInt` over `parseInt`.";
 
 export const SAFE = '{"verdict":"SAFE","reason":"mechanical","est_lines":1}';
 
