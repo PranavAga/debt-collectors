@@ -1,0 +1,13 @@
+diff --git a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+index 848b2b089..f839fbbb9 100644
+--- a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
++++ b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+@@ -321,7 +321,7 @@ export const ChildernDetails = (
+       {
+         key: keys['fullName'],
+         anchorReference: `fullName-child-${child}`,
+-        visuallyHiddenText: `${keys['child']} ${parseInt(child) + 1} ${keys['fullName']}`,
++        visuallyHiddenText: `${keys['child']} ${Number.parseInt(child) + 1} ${keys['fullName']}`,
+         valueHtml: childFullName,
+         changeUrl: Urls['C100_CHILDERN_DETAILS_ADD'],
+       }

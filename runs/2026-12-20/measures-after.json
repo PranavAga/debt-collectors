@@ -1,0 +1,8 @@
+{
+  "takenAt": "2026-12-20T08:22:14.621Z",
+  "measures": {
+    "coverage": 96.9,
+    "code_smells": 207,
+    "sqale_index": 911
+  }
+}
