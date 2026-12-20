@@ -1,4 +1,4 @@
-import type { DefaultRow, Headline, IncidentRow, Need, Pair, ReportData, SettledRow, Tally } from "./report-data.ts";
+import type { DefaultRow, Headline, IncidentRow, Need, Pair, ReportData, SettledRow, Tally, TriageTexts } from "./report-data.ts";
 
 /** Everything the model may write: one paragraph per part of the report. The rest is code. */
 export const PARAGRAPHS = ["headline", "suspects", "settled", "inDefault", "refused", "incidents", "needs"] as const;
@@ -117,7 +117,8 @@ function headlineBody(h: Headline, text: string): string[] {
     `- Issues closed: ${h.issuesClosed}`,
     `- PRs merged: ${h.mergedPrs}`,
     `- Jobs by final state: ${states}`,
-    `- Jobs still in flight: ${h.jobsInFlight}`,
+    `- Queued, not started: ${h.jobsQueued}`,
+    `- In flight when the crew stopped: ${h.jobsInFlight}`,
     `- master gate (last known): ${h.masterGate}${green}`,
     `- Night: ${when(h.startedAt)} to ${ended}${duration}${unclean}`,
     `- Heartbeats in the log: ${h.heartbeats}`,
@@ -142,6 +143,12 @@ function tallyTable(title: string, unit: string, rows: readonly Tally[]): string
   return rows.length === 0 ? [] : ["", `${title}:`, "", ...table(["Reason", unit], rows.map((r) => [r.reason, r.count]))];
 }
 
+function triageList(triage: TriageTexts): string[] {
+  if (triage.shown.length === 0) return [];
+  const more = triage.more > 0 ? [`- and ${triage.more} more`] : [];
+  return ["", "The triage-skip texts:", "", ...triage.shown.map((text) => `- ${text}`), ...more];
+}
+
 function incidentTable(rows: readonly IncidentRow[]): string[] {
   return table(["Time", "Agent", "Job", "Message"], rows.map((r) => [when(r.time), r.agent, r.job, r.message]));
 }
@@ -159,7 +166,7 @@ function otherEvents(data: ReportData): string[] {
 
 function incidentsBody(data: ReportData, text: string): string[] {
   const { incidents } = data;
-  const flaky = incidents.flakySuites.map((entry) => `- Flaky suites in ${entry.job}: ${entry.suites.join(", ")}`);
+  const flaky = incidents.flakySuites.map((entry) => `- ${entry.suite}: flaky in ${entry.jobs.length} ${entry.jobs.length === 1 ? "job" : "jobs"} (${entry.jobs.join(", ")})`);
   return [
     text,
     "",
@@ -204,6 +211,8 @@ function needLine(need: Need): string {
       return `- ${who(need)} ${OPEN_PR_TEXT[need.detail ?? ""] ?? "is still open"}.`;
     case "unverified-merge":
       return `- ${who(need)} is merged, but no green master run covers it yet: check it.`;
+    case "queued-carry-over":
+      return `- ${need.count ?? 0} queued job(s) carry over to the next night.`;
     default:
       return `- ${who(need)} is verified on master, but SonarQube still shows the issue open.`;
   }
@@ -225,7 +234,7 @@ function orNone(show: boolean, body: () => string[]): string[] {
 
 /** The whole Markdown report. Every number comes from `data`; `prose` supplies only the sentences. */
 export function renderReport(data: ReportData, prose: Prose): string {
-  const refused = [prose.refused, ...tallyTable("Skipped by the Scout, summed over every scan", "Issues", data.refused.scoutSkipped), ...tallyTable("Skipped jobs", "Jobs", data.refused.skippedJobs)];
+  const refused = [prose.refused, ...tallyTable("Skipped by the Scout, summed over every scan", "Issues", data.refused.scoutSkipped), ...tallyTable("Skipped jobs", "Jobs", data.refused.skippedJobs), ...triageList(data.refused.triage)];
   const byClass = data.inDefault.byClass.map((entry) => `- ${entry.reasonClass}: ${entry.count}`);
   const parts: string[] = [`# Morning Report: ${data.headline.date}`];
   if (data.suspects !== undefined) parts.push(section("Suspects", suspectsBody(data, prose.suspects)));

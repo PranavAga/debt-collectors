@@ -1,121 +1,118 @@
+import type { ReportData } from "./report-data.ts";
+
 /**
- * The Clerk's number guard. A "number" is a run of digits (with one decimal point between digits) or a
- * hex commit SHA of 7+ characters; `#123`, `82%` and `S7773` all yield their digits. Plain scans: no
- * regex with nested quantifiers.
+ * The Clerk never writes a number. Code owns a fixed map of placeholders (`{prsMerged}`), each with a
+ * plain meaning; the model sees the names and meanings only, writes `{prsMerged} PRs were merged`, and
+ * code fills in the values after the guard. Plain character scans: no regex with backtracking.
  */
 
-const MIN_SHA = 7;
+export type Placeholders = Readonly<Record<string, { meaning: string; value: string }>>;
 
-function isDigit(ch: string | undefined): boolean {
-  return ch !== undefined && ch >= "0" && ch <= "9";
+const NUMBER_WORDS: ReadonlySet<string> = new Set([
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+  "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+  "hundred", "thousand", "dozen", "once", "twice", "thrice",
+]);
+
+const OPEN = "{";
+const CLOSE = "}";
+
+function entry(meaning: string, value: number | string | undefined): Placeholders[string] | undefined {
+  return value === undefined ? undefined : { meaning, value: String(value) };
+}
+
+/** The placeholders this night's data supports: one that has no value (an unavailable reading) is left out. */
+export function placeholdersOf(data: ReportData): Placeholders {
+  const { headline, counts, refused, incidents } = data;
+  const entries: Array<[string, Placeholders[string] | undefined]> = [
+    ["prsMerged", entry("PRs merged", headline.mergedPrs)],
+    ["issuesClosed", entry("issues closed in SonarQube", headline.issuesClosed)],
+    ["settled", entry("accounts settled (PRs merged or labelled)", counts.settled)],
+    ["abandoned", entry("accounts in default (abandoned jobs)", counts.inDefault)],
+    ["skippedIssues", entry("issues the Scout refused, summed over every scan", counts.scoutSkipped)],
+    ["skippedJobs", entry("jobs that were skipped", counts.skippedJobs)],
+    ["scans", entry("Scout scans", refused.scans)],
+    ["incidents", entry("incidents logged", counts.incidents)],
+    ["crashes", entry("crew crashes", counts.crashes)],
+    ["breakerTrips", entry("circuit breaker trips", counts.breakerTrips)],
+    ["restarts", entry("restarts of the crew", incidents.restarts)],
+    ["flakySuites", entry("distinct flaky test suites", incidents.flakySuites.length)],
+    ["suspects", entry("merges with no green master run behind them yet", counts.suspects)],
+    ["needs", entry("items that need a human", counts.needs)],
+    ["queued", entry("jobs queued but never started", headline.jobsQueued)],
+    ["inFlight", entry("jobs in flight when the crew stopped", headline.jobsInFlight)],
+    ["debtRecovered", entry("technical debt recovered or added, with its unit", headline.debt.recoveredText)],
+    ["duration", entry("how long the night lasted, with its unit", headline.durationText)],
+  ];
+  const found: Record<string, { meaning: string; value: string }> = {};
+  for (const [name, item] of entries) if (item !== undefined) found[name] = item;
+  return found;
+}
+
+/** What the model is told: each placeholder's name and meaning, never its value. */
+export function placeholderMeanings(placeholders: Placeholders): Record<string, string> {
+  return Object.fromEntries(Object.entries(placeholders).map(([name, item]) => [`{${name}}`, item.meaning]));
+}
+
+function isDigit(ch: string): boolean {
+  return ch >= "0" && ch <= "9";
 }
 
 function isLetter(ch: string): boolean {
   return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z");
 }
 
-function isWordChar(ch: string | undefined): boolean {
-  return ch !== undefined && (isDigit(ch) || isLetter(ch));
+/** The name between a `{` at `from` and the next `}`, and where the placeholder ends; `undefined` when it is never closed. */
+function placeholderAt(text: string, from: number): { name: string; end: number } | undefined {
+  const close = text.indexOf(CLOSE, from);
+  return close < 0 ? undefined : { name: text.slice(from + 1, close), end: close + 1 };
 }
 
-function isHex(ch: string): boolean {
-  return isDigit(ch) || (ch >= "a" && ch <= "f") || (ch >= "A" && ch <= "F");
+/** The letters of the word that starts at `from`. */
+function wordAt(text: string, from: number): string {
+  let end = from;
+  while (end < text.length && isLetter(text.charAt(end))) end += 1;
+  return text.slice(from, end);
 }
 
-/** Seven or more hex characters, with at least one digit and one letter: a commit SHA, not a word. */
-export function isShaLike(word: string): boolean {
-  if (word.length < MIN_SHA) return false;
-  let digit = false;
-  let letter = false;
-  for (const ch of word) {
-    if (!isHex(ch)) return false;
-    if (isDigit(ch)) digit = true;
-    else letter = true;
-  }
-  return digit && letter;
-}
-
-/** `007` and `7.0` both read as `7`, so a number matches however it was written. */
-function canonical(token: string): string {
-  return String(Number(token));
-}
-
-/** The digit runs of one word, as `[start, end)` pairs. */
-function digitRuns(word: string): Array<[number, number]> {
-  const runs: Array<[number, number]> = [];
-  let i = 0;
-  while (i < word.length) {
-    if (!isDigit(word[i])) {
-      i += 1;
-      continue;
-    }
-    let end = i;
-    while (isDigit(word[end])) end += 1;
-    runs.push([i, end]);
-    i = end;
-  }
-  return runs;
-}
-
-/** The end of the digits after a `.` that follows a number ending at `at`, or `at` when it has no decimals. */
-function decimalEnd(text: string, at: number): number {
-  if (text[at] !== "." || !isDigit(text[at + 1])) return at;
-  let end = at + 1;
-  while (isDigit(text[end])) end += 1;
-  return end;
-}
-
-/** Every number and SHA in `text`: numbers in their canonical form, SHAs lower-cased. */
-export function extractNumbers(text: string): string[] {
-  const found: string[] = [];
+/**
+ * Why the model's raw text cannot be used, or `undefined` when it holds no digit, no number word and no
+ * placeholder outside `known`.
+ */
+export function numberProblem(text: string, known: Placeholders): string | undefined {
   let i = 0;
   while (i < text.length) {
-    if (!isWordChar(text[i])) {
+    const ch = text.charAt(i);
+    if (isDigit(ch)) return "it has a digit: the model never writes a number";
+    if (ch === OPEN) {
+      const found = placeholderAt(text, i);
+      if (found === undefined || !Object.hasOwn(known, found.name)) return `it has a placeholder that is not known (${text.slice(i, found?.end ?? i + 1)})`;
+      i = found.end;
+    } else if (isLetter(ch)) {
+      const word = wordAt(text, i);
+      if (NUMBER_WORDS.has(word.toLowerCase())) return `it has a number word (${word.toLowerCase()})`;
+      i += word.length;
+    } else {
       i += 1;
-      continue;
-    }
-    let end = i;
-    while (isWordChar(text[end])) end += 1;
-    const word = text.slice(i, end);
-    i = end;
-    if (isShaLike(word)) {
-      found.push(word.toLowerCase());
-      continue;
-    }
-    for (const [from, to] of digitRuns(word)) {
-      const stop = to === word.length ? decimalEnd(text, end) : to;
-      if (stop > end) i = stop;
-      found.push(canonical(stop > end ? `${word.slice(from)}${text.slice(end, stop)}` : word.slice(from, to)));
     }
   }
-  return found;
+  return undefined;
 }
 
-/** What the data holds: its numbers (signs dropped, as in prose), and every number or SHA written in its strings. */
-export type KnownNumbers = { numbers: Set<string>; shas: string[] };
-
-function collect(value: unknown, known: KnownNumbers): void {
-  if (typeof value === "number") {
-    known.numbers.add(canonical(String(Math.abs(value))));
-  } else if (typeof value === "string") {
-    for (const token of extractNumbers(value)) {
-      if (isShaLike(token)) known.shas.push(token);
-      else known.numbers.add(token);
+/** `text` with each placeholder replaced by its value; run only on text that passed `numberProblem`. */
+export function fillPlaceholders(text: string, known: Placeholders): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const found = text.charAt(i) === OPEN ? placeholderAt(text, i) : undefined;
+    if (found === undefined) {
+      out += text.charAt(i);
+      i += 1;
+    } else {
+      out += known[found.name]?.value ?? "";
+      i = found.end;
     }
-  } else if (Array.isArray(value)) {
-    for (const item of value) collect(item, known);
-  } else if (typeof value === "object" && value !== null) {
-    for (const item of Object.values(value)) collect(item, known);
   }
-}
-
-export function knownNumbers(data: unknown): KnownNumbers {
-  const known: KnownNumbers = { numbers: new Set(), shas: [] };
-  collect(data, known);
-  return known;
-}
-
-/** The numbers and SHAs of `prose` that `known` does not hold: a SHA may be a prefix of one the data has. */
-export function unknownNumbers(prose: string, known: KnownNumbers): string[] {
-  return extractNumbers(prose).filter((token) => (isShaLike(token) ? !known.shas.some((sha) => sha.startsWith(token)) : !known.numbers.has(token)));
+  return out;
 }

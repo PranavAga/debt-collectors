@@ -1,68 +1,72 @@
 import { describe, expect, it } from "vitest";
-import { extractNumbers, isShaLike, knownNumbers, unknownNumbers } from "../src/report-numbers.ts";
+import { buildReportData } from "../src/report-data.ts";
+import { fillPlaceholders, numberProblem, placeholderMeanings, placeholdersOf } from "../src/report-numbers.ts";
+import { fixtureInput } from "./helpers/reportKit.ts";
 
-describe("extractNumbers", () => {
-  it("finds integers, decimals, percentages and #-style PR numbers", () => {
-    expect(extractNumbers("3 PRs, 82.25% coverage, #123 and 0.5.")).toEqual(["3", "82.25", "123", "0.5"]);
+const known = { prsMerged: { meaning: "PRs merged", value: "3" }, duration: { meaning: "how long", value: "6 h 0 min" } };
+
+describe("numberProblem", () => {
+  it("accepts plain prose and known placeholders", () => {
+    expect(numberProblem("{prsMerged} PRs were merged in {duration}. A good night!", known)).toBeUndefined();
+    expect(numberProblem("", known)).toBeUndefined();
   });
 
-  it("writes a number one way whatever its spelling", () => {
-    expect(extractNumbers("007 and 7.0 and 82.50")).toEqual(["7", "7", "82.5"]);
+  it("refuses any digit, wherever it sits", () => {
+    expect(numberProblem("3 PRs", known)).toContain("digit");
+    expect(numberProblem("PR #12", known)).toContain("digit");
+    expect(numberProblem("rule S7773", known)).toContain("digit");
   });
 
-  it("takes the digits out of identifiers and dates", () => {
-    expect(extractNumbers("typescript:S7773 in J12 on 2026-12-19T22:00:00.000Z")).toEqual(["7773", "12", "2026", "12", "19", "22", "0", "0"]); // 22 : 00 : 00.000 (a decimal)
+  it("refuses every number word, whole words in any case", () => {
+    for (const word of ["zero", "One", "TWELVE", "twenty", "ninety", "hundred", "thousand", "dozen", "Once", "twice", "thrice", "nine"]) {
+      expect(numberProblem(`We saw ${word} of them.`, known)).toBe(`it has a number word (${word.toLowerCase()})`);
+    }
+    expect(numberProblem("twenty-one", known)).toContain("twenty");
   });
 
-  it("reads a version-like run as decimals and integers, and a trailing dot as a full stop", () => {
-    expect(extractNumbers("version 3.2.1 shipped in 2026.")).toEqual(["3.2", "1", "2026"]);
+  it("does not take a word that merely contains a number word", () => {
+    expect(numberProblem("Someone phoned, the honest ones, a bonehead, tenacity, often.", known)).toBeUndefined();
   });
 
-  it("recognises a commit SHA of seven or more hex characters, lower-cased, and does not split it into digits", () => {
-    expect(extractNumbers("at 9F8E7D6c and abc1234 only")).toEqual(["9f8e7d6c", "abc1234"]);
-  });
-
-  it("does not take a plain word, a short hex run, or text with no digits for a number", () => {
-    expect(extractNumbers("feedbad decade abc12 no numbers here")).toEqual(["12"]);
-    expect(extractNumbers("")).toEqual([]);
-  });
-
-  it("copes with a long input without slowing down", () => {
-    const text = `${"1".repeat(20_000)}.${"2".repeat(20_000)}!`.repeat(5);
-    const started = Date.now();
-    expect(extractNumbers(text)).toHaveLength(5);
-    expect(Date.now() - started).toBeLessThan(1000);
-  });
-});
-
-describe("isShaLike", () => {
-  it("needs seven hex characters with a digit and a letter", () => {
-    expect(isShaLike("abc1234")).toBe(true);
-    expect(isShaLike("abc123")).toBe(false);
-    expect(isShaLike("1234567")).toBe(false);
-    expect(isShaLike("abcdefa")).toBe(false);
-    expect(isShaLike("abc123g")).toBe(false);
+  it("refuses a placeholder that is not in the map, or never closed", () => {
+    expect(numberProblem("{unknown} PRs", known)).toBe("it has a placeholder that is not known ({unknown})");
+    expect(numberProblem("{} PRs", known)).toContain("not known");
+    expect(numberProblem("{prsMerged PRs", known)).toContain("not known");
+    expect(numberProblem("{toString} PRs", known)).toContain("not known");
   });
 });
 
-describe("knownNumbers and unknownNumbers", () => {
-  const known = knownNumbers({ merged: 3, change: -7, coverage: 82.25, nested: [{ pr: 11 }], text: "run 501 at 9f8e7d6c5b4a39281706", url: "https://x/pull/12", ok: true, none: null });
+describe("fillPlaceholders", () => {
+  it("fills each placeholder with its value", () => {
+    expect(fillPlaceholders("{prsMerged} PRs in {duration}; {prsMerged} again.", known)).toBe("3 PRs in 6 h 0 min; 3 again.");
+    expect(fillPlaceholders("no placeholders", known)).toBe("no placeholders");
+  });
+});
 
-  it("holds the data's numbers (sign dropped), the numbers written in its strings, and its SHAs", () => {
-    expect([...known.numbers].sort()).toEqual(["11", "12", "3", "501", "7", "82.25"].sort());
-    expect(known.shas).toEqual(["9f8e7d6c5b4a39281706"]);
+describe("placeholdersOf", () => {
+  const data = buildReportData(fixtureInput());
+  const found = placeholdersOf(data);
+
+  it("takes every value from the report data", () => {
+    expect(found["prsMerged"]?.value).toBe("3");
+    expect(found["issuesClosed"]?.value).toBe("1");
+    expect(found["abandoned"]?.value).toBe("7");
+    expect(found["skippedIssues"]?.value).toBe("118");
+    expect(found["scans"]?.value).toBe("2");
+    expect(found["debtRecovered"]?.value).toBe("2 h 0 min");
+    expect(found["duration"]?.value).toBe("6 h 0 min");
+    expect(found["queued"]?.value).toBe("0");
+    expect(found["inFlight"]?.value).toBe("1");
   });
 
-  it("passes prose whose every number is known", () => {
-    expect(unknownNumbers("3 PRs merged, #11 and #12 settled; coverage 82.25% after run 501 (7 fewer smells).", known)).toEqual([]);
+  it("leaves out a reading that is unavailable, so a sentence that uses it falls back", () => {
+    const unmeasured = placeholdersOf(buildReportData(fixtureInput({ measuresAfter: undefined })));
+    expect(unmeasured).not.toHaveProperty("debtRecovered");
   });
 
-  it("names every number or SHA that is not in the data", () => {
-    expect(unknownNumbers("99 PRs, #13, 82.5% and deadbeef12", known)).toEqual(["99", "13", "82.5", "deadbeef12"]);
-  });
-
-  it("accepts a SHA that is the start of one in the data, and refuses one that is not", () => {
-    expect(unknownNumbers("see 9f8e7d6c and 9f8e7d6c5b4a39281706", known)).toEqual([]);
-    expect(unknownNumbers("see 9f8e7d7c", known)).toEqual(["9f8e7d7c"]);
+  it("tells the model names and meanings, never values", () => {
+    const meanings = placeholderMeanings(found);
+    expect(meanings["{prsMerged}"]).toBe("PRs merged");
+    expect(Object.values(meanings).every((meaning) => !/\d/.test(meaning))).toBe(true);
   });
 });

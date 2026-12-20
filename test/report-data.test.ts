@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReportData, formatMinutes, jobsOfNight, measuresFromLog, parseRunLog, reasonClassOf, resolveNight } from "../src/report-data.ts";
+import { buildReportData, formatMinutes, jobsOfNight, measuresFromLog, parseRunLog, reasonClassOf, repoRelativeSuite, resolveNight } from "../src/report-data.ts";
 import { AFTER, BEFORE, DATE, ENDED, LOG_TEXT, REPO, SHA_RED, STARTED, fixtureInput, fixtureJobs, fixtureNight, job } from "./helpers/reportKit.ts";
 
 const withoutRedMaster = LOG_TEXT.split("\n").filter((line) => !line.includes("master is red")).join("\n");
@@ -38,6 +38,13 @@ describe("buildReportData: the headline", () => {
       { state: "LABELLED", count: 1 },
     ]);
     expect(headline.jobsInFlight).toBe(1);
+    expect(headline.jobsQueued).toBe(0);
+  });
+
+  it("counts jobs queued (DISCOVERED, TRIAGED) apart from jobs in flight (any other non-terminal state)", () => {
+    const jobs = [job("Q1", "TRIAGED"), job("Q2", "TRIAGED"), job("Q3", "DISCOVERED"), job("Q4", "TRIAGED"), job("F1", "FIXING"), job("F2", "MERGED")];
+    const { headline } = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 } }));
+    expect(headline).toMatchObject({ jobsQueued: 4, jobsInFlight: 1 });
   });
 
   it("holds every count the prose may quote, so no sentence adds anything up", () => {
@@ -104,12 +111,12 @@ describe("buildReportData: accounts in default", () => {
 
   it("has every ABANDONED job with its reason and class", () => {
     expect(inDefault.rows.map((r) => r.key)).toEqual(["J4", "J5", "J6", "J7", "J8", "J9", "J10"]);
-    expect(inDefault.rows.map((r) => r.reasonClass)).toEqual(["skeptic", "gate-coverage-only", "merge-conflict", "head-changed", "pr-closed", "sonar-timeout", "other"]);
+    expect(inDefault.rows.map((r) => r.reasonClass)).toEqual(["skeptic", "gate-coverage-only", "merge-conflict", "head-changed", "pr-closed", "sonar-timeout", "eslint-failed"]);
     expect(inDefault.byClass).toEqual([
+      { reasonClass: "eslint-failed", count: 1 },
       { reasonClass: "gate-coverage-only", count: 1 },
       { reasonClass: "head-changed", count: 1 },
       { reasonClass: "merge-conflict", count: 1 },
-      { reasonClass: "other", count: 1 },
       { reasonClass: "pr-closed", count: 1 },
       { reasonClass: "skeptic", count: 1 },
       { reasonClass: "sonar-timeout", count: 1 },
@@ -127,6 +134,16 @@ describe("buildReportData: accounts in default", () => {
     const complaint = row("J10")?.complaint ?? "";
     expect(complaint).toHaveLength(300);
     expect(complaint.endsWith("…")).toBe(true);
+  });
+
+  it("groups the trial's abandon reasons: tirion-exit-1 twice, no-change twice", () => {
+    const nothing = "scope failed: nothing changed against the base | exactly src/main/a.ts may change";
+    const jobs = [job("T1", "ABANDONED", { reason: "tirion exited with code 1" }), job("T2", "ABANDONED", { reason: nothing }), job("T3", "ABANDONED", { reason: "tirion exited with code 1" }), job("T4", "ABANDONED", { reason: nothing })];
+    const { byClass } = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 } })).inDefault;
+    expect(byClass).toEqual([
+      { reasonClass: "no-change", count: 2 },
+      { reasonClass: "tirion-exit-1", count: 2 },
+    ]);
   });
 
   it("falls back to the Skeptic's stored reason, and says when no reason was recorded", () => {
@@ -149,6 +166,20 @@ describe("buildReportData: accounts we refused to touch", () => {
       { reason: "too-big", count: 2 },
       { reason: "no-test", count: 1 },
     ]);
+    expect(refused.triage).toEqual({ shown: [], more: 0 });
+  });
+
+  it("tallies every triage: skip as one triage-skip row, and lists the first five texts, each cut to 120 characters, then how many more", () => {
+    const long = "y".repeat(200);
+    const triaged = ["a", "b", long, "d", "e", "f", "g"].map((text, i) => job(`K${i}`, "SKIPPED", { reason: `triage: ${text}`, attempt: 0 }));
+    const jobs = [...triaged, job("S1", "SKIPPED", { reason: "too-big" }), job("S2", "TRIAGED", { reason: "triage: still queued" })];
+    const { refused } = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 } }));
+    expect(refused.skippedJobs).toEqual([
+      { reason: "triage-skip", count: 7 },
+      { reason: "too-big", count: 1 },
+    ]);
+    expect(refused.triage.shown).toEqual(["a", "b", `${"y".repeat(119)}…`, "d", "e"]);
+    expect(refused.triage.more).toBe(2);
   });
 });
 
@@ -166,8 +197,27 @@ describe("buildReportData: incidents", () => {
     expect(incidents.restarts).toBe(1);
   });
 
-  it("names the flaky suites by job", () => {
-    expect(incidents.flakySuites).toEqual([{ job: "J2", suites: ["src/j2.test.ts"] }]);
+  it("names the flaky suites, each once, with its jobs", () => {
+    expect(incidents.flakySuites).toEqual([{ suite: "src/j2.test.ts", jobs: ["J2"] }]);
+  });
+
+  it("turns the trial's absolute worktree paths into one repo-relative suite, listed once with its three jobs", () => {
+    const worktreeDir = "C:\\Users\\x\\wt";
+    const suite = "src/main/modules/fileupload/index.test.ts";
+    const jobs = [
+      job("AaKJ1", "MERGED", { flakySuites: [`C:\\Users\\x\\wt\\61\\src\\main\\modules\\fileupload\\index.test.ts`] }),
+      job("AaKJ2", "MERGED", { flakySuites: [`c:/users/x/wt/62/${suite}`] }),
+      job("AaKJ3", "ABANDONED", { flakySuites: [suite, `C:\\Users\\x\\wt\\63\\${suite.split("/").join("\\")}`] }),
+    ];
+    const data = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 }, worktreeDir }));
+    expect(data.incidents.flakySuites).toEqual([{ suite, jobs: ["AaKJ1", "AaKJ2", "AaKJ3"] }]);
+  });
+
+  it("keeps a suite outside the worktree directory as it is, with forward slashes", () => {
+    expect(repoRelativeSuite("D:\\other\\61\\a.test.ts", "C:\\wt")).toBe("D:/other/61/a.test.ts");
+    expect(repoRelativeSuite("C:\\wt\\notanumber\\a.test.ts", "C:\\wt\\")).toBe("C:/wt/notanumber/a.test.ts");
+    expect(repoRelativeSuite("C:\\wt\\5\\a.test.ts", undefined)).toBe("C:/wt/5/a.test.ts");
+    expect(repoRelativeSuite("src/a.test.ts", "C:\\wt")).toBe("src/a.test.ts");
   });
 
   it("orders by time even when the file is out of order", () => {
@@ -222,6 +272,14 @@ describe("buildReportData: what a human has to do", () => {
     expect(needs[2]).toMatchObject({ pr: 15, prUrl: `https://github.com/${REPO}/pull/15` });
   });
 
+  it("asks the human to carry queued jobs over to the next night", () => {
+    const jobs = [job("Q1", "TRIAGED"), job("Q2", "TRIAGED"), job("M1", "MERGED", { prNumber: 3, verifiedOnMaster: true, closure: "closed" })];
+    const { needs } = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 }, night: fixtureNight({ modeOverride: undefined }) }));
+    expect(needs).toEqual([{ code: "queued-carry-over", count: 2 }]);
+    const none = buildReportData(fixtureInput({ jobs: [jobs[2] as (typeof jobs)[number]], log: { events: [], skipped: 0 }, night: fixtureNight({ modeOverride: undefined }) }));
+    expect(none.needs).toEqual([]);
+  });
+
   it("has the label-only lock whenever modeOverride is set, and not otherwise", () => {
     const quiet = buildReportData(fixtureInput({ log: parseRunLog(withoutRedMaster), night: fixtureNight({ modeOverride: undefined }) }));
     expect(quiet.needs.some((n) => n.code === "label-only-lock" || n.code === "red-master")).toBe(false);
@@ -233,12 +291,12 @@ describe("buildReportData: an empty night", () => {
   it("has zero counts, no rows, no measures, no suspects and nothing to do", () => {
     const night = { date: DATE, startedAt: STARTED };
     const data = buildReportData({ repo: REPO, jobs: [], log: { events: [], skipped: 0 }, night });
-    expect(data.headline).toMatchObject({ issuesClosed: 0, mergedPrs: 0, jobsInFlight: 0, heartbeats: 0, masterGate: "unknown", endedCleanly: false, debt: {}, codeSmells: {}, coverage: {} });
+    expect(data.headline).toMatchObject({ issuesClosed: 0, mergedPrs: 0, jobsQueued: 0, jobsInFlight: 0, heartbeats: 0, masterGate: "unknown", endedCleanly: false, debt: {}, codeSmells: {}, coverage: {} });
     expect(data.headline).not.toHaveProperty("durationText");
     expect(data.headline.jobsByState.every((entry) => entry.count === 0)).toBe(true);
     expect(data.settled).toEqual([]);
     expect(data.inDefault).toEqual({ rows: [], byClass: [] });
-    expect(data.refused).toEqual({ scans: 0, scoutSkipped: [], skippedJobs: [] });
+    expect(data.refused).toEqual({ scans: 0, scoutSkipped: [], skippedJobs: [], triage: { shown: [], more: 0 } });
     expect(data.incidents).toEqual({ items: [], breakerTrips: [], crashes: [], resumes: [], restarts: 0, flakySuites: [] });
     expect(data.needs).toEqual([]);
     expect(data).not.toHaveProperty("suspects");
@@ -257,6 +315,14 @@ describe("helpers", () => {
     expect(reasonClassOf("skeptic: changes behaviour")).toBe("skeptic");
     expect(reasonClassOf("merge-conflict")).toBe("merge-conflict");
     expect(reasonClassOf("Something Odd: x")).toBe("other");
+    expect(reasonClassOf("tirion exited with code 1")).toBe("tirion-exit-1");
+    expect(reasonClassOf("tirion exited with code 137")).toBe("tirion-exit-137");
+    expect(reasonClassOf("tirion exited with code null")).toBe("other");
+    expect(reasonClassOf("scope failed: nothing changed against the base | exactly a.ts may change")).toBe("no-change");
+    expect(reasonClassOf("scope failed: touched b.ts")).toBe("scope-failed");
+    for (const check of ["size", "whitespace", "eslint", "tsc", "jest", "counts", "line"]) expect(reasonClassOf(`${check} failed after 2 attempts`)).toBe(`${check}-failed`);
+    expect(reasonClassOf("nothing failed here")).toBe("other");
+    expect(reasonClassOf("build failed")).toBe("other");
     expect(reasonClassOf(`${"a".repeat(41)}: x`)).toBe("other");
     expect(reasonClassOf(undefined)).toBe("unknown");
     expect(reasonClassOf("  ")).toBe("unknown");

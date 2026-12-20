@@ -182,9 +182,9 @@ describe("runReport: the report", () => {
 
   it("uses the model's prose unless --no-model, and the code's sentences when it is unreachable", async () => {
     const w = world();
-    const prose = JSON.stringify({ headline: "One PR merged and 1 issue closed: a tidy night.", suspects: "s", settled: "s", inDefault: "s", refused: "s", incidents: "s", needs: "s" });
+    const prose = JSON.stringify({ headline: "{prsMerged} PR merged and {issuesClosed} issue closed: a tidy night.", suspects: "s", settled: "s", inDefault: "s", refused: "s", incidents: "s", needs: "s" });
     await runReport(["--date", DATE], { ...w.env, provider: localModel(prose) });
-    expect(w.report()).toContain("One PR merged and 1 issue closed: a tidy night.");
+    expect(w.report()).toContain("1 PR merged and 1 issue closed: a tidy night.");
     await runReport(["--date", DATE, "--no-model"], { ...w.env, provider: localModel(prose) });
     expect(w.report()).toContain("Night of 2026-12-19: 1 PR(s) merged");
     await runReport(["--date", DATE], { ...w.env, provider: localModel("garbage") });

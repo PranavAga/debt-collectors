@@ -170,7 +170,7 @@ export async function runReport(argv: readonly string[], env: ReportEnv): Promis
     return 2;
   }
   const after = await measuresAfter(config, env, night.dir, options.refresh);
-  const data = buildReportData({ repo: config.repo, jobs, log, night: theNight, ...(theNight.measuresBefore === undefined ? {} : { measuresBefore: theNight.measuresBefore }), ...(after === undefined ? {} : { measuresAfter: after }) });
+  const data = buildReportData({ repo: config.repo, jobs, log, night: theNight, worktreeDir: config.worktreeDir, ...(theNight.measuresBefore === undefined ? {} : { measuresBefore: theNight.measuresBefore }), ...(after === undefined ? {} : { measuresAfter: after }) });
   const ask = options.noModel ? undefined : createModelPort(env.provider ?? createLocalProvider(config.model));
   const path = join(night.dir, REPORT_FILE);
   writeFileSync(path, await writeMorningReport(data, ask, (line) => env.stderr(line)));

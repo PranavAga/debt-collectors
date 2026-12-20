@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { GLOBAL_NAMES, PARSE_NAMES, bareCallIndexes, countBareCalls } from "./bare-calls.ts";
 import type { NightConfig } from "./config.ts";
 import { addedLineCount, changedPaths, diff } from "./git.ts";
@@ -231,6 +231,13 @@ function isVerdict(value: JestRun | Verdict): value is Verdict {
   return "ok" in value;
 }
 
+/** A suite as the repo knows it (`src/a.test.ts`, forward slashes), so the record does not depend on where the worktree was. */
+function worktreeRelative(wt: string, name: string): string {
+  const path = relative(wt, name);
+  const inside = path !== "" && !path.startsWith("..") && !isAbsolute(path);
+  return (inside ? path : name).split("\\").join("/");
+}
+
 /** Related tests; suites that fail are rerun once, and a pass on the rerun makes them flaky, not failed. */
 async function jestCheck(ctx: Ctx): Promise<Verdict> {
   const first = await runJest(ctx, join(ctx.input.checksDir, "jest.json"), ["--findRelatedTests", ctx.input.job.file]);
@@ -241,7 +248,7 @@ async function jestCheck(ctx: Ctx): Promise<Verdict> {
   const names = failed.map((suite) => suite.name);
   const second = await runJest(ctx, join(ctx.input.checksDir, "jest-rerun.json"), ["--runTestsByPath", ...names]);
   if (isVerdict(second)) return second;
-  if (second.exit.status === "exited" && second.exit.code === 0) return pass(names);
+  if (second.exit.status === "exited" && second.exit.code === 0) return pass(names.map((name) => worktreeRelative(ctx.input.wt, name)));
   return fail(...jestFailureLines(second));
 }
 

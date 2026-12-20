@@ -86,6 +86,23 @@ describe("writeMorningReport: the layout", () => {
     expect(report).toContain("_2 log line(s) could not be read and were skipped._");
   });
 
+  it("renders queued vs in flight, one triage-skip row with its texts, the queued need and each flaky suite once", async () => {
+    const suite = "src/main/modules/fileupload/index.test.ts";
+    const triage = ["a", "b", "c", "d", "e", "f", "g"].map((text, i) => job(`T${i}`, "SKIPPED", { reason: `triage: not a fit ${text}`, attempt: 0 }));
+    const flaky = ["K1", "K2", "K3"].map((key, i) => job(key, "MERGED", { flakySuites: [`C:\\wt\\${60 + i}\\${suite.split("/").join("\\")}`] }));
+    const jobs = [...triage, ...flaky, job("Q1", "TRIAGED"), job("Q2", "TRIAGED"), job("F1", "FIXING")];
+    const data = buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 }, night: fixtureNight({ modeOverride: undefined }), worktreeDir: "C:\\wt" }));
+    const report = await writeMorningReport(data, undefined);
+    expect(report).toContain("- Queued, not started: 2");
+    expect(report).toContain("- In flight when the crew stopped: 1");
+    expect(report).not.toContain("Jobs still in flight");
+    expect(report).toContain("| triage-skip | 7 |");
+    expect(report).toContain("- not a fit a\n- not a fit b\n- not a fit c\n- not a fit d\n- not a fit e\n- and 2 more");
+    expect(report).toContain("- 2 queued job(s) carry over to the next night.");
+    expect(report).toContain(`- ${suite}: flaky in 3 jobs (K1, K2, K3)`);
+    expect(report.split(suite).length - 1).toBe(1);
+  });
+
   it("escapes a pipe in a table cell and keeps a multi-line message on one row", async () => {
     const jobs = [job("P1", "ABANDONED", { reason: "x: y", remoteFeedback: ["a | b\nsecond"] })];
     const report = await writeMorningReport(buildReportData(fixtureInput({ jobs, log: { events: [], skipped: 0 } })), undefined);
@@ -102,53 +119,82 @@ describe("writeMorningReport: the layout", () => {
 
 describe("writeMorningReport: the model's prose", () => {
   const good: Reply = {
-    headline: "A good night at the counting house: 3 PRs merged and 1 issue closed on 2026-12-19, with #11 and #12 settled.",
-    suspects: "master went red at run 501, so J2 is under suspicion.",
-    settled: "Four accounts settled, 3 of them merged.",
-    inDefault: "Seven accounts are in default; J10 owes the most explanation.",
-    refused: "We turned away 117 issues the rules say we must not touch.",
-    incidents: "Two incidents, one crash, and a breaker that tripped once.",
+    headline: "A good night at the counting house: {prsMerged} PRs merged and {issuesClosed} issue closed in {duration}.",
+    suspects: "master went red, so the merges with no green run behind them are under suspicion.",
+    settled: "{settled} accounts settled, {prsMerged} of them merged.",
+    inDefault: "{abandoned} accounts are in default; the complaints are in the table.",
+    refused: "We turned away {skippedIssues} issues the rules say we must not touch.",
+    incidents: "{incidents} incidents, {crashes} crash, and the breaker tripped {breakerTrips} time.",
     needs: "Start with the red master, then the open PRs.",
   };
+  const goodFilled = {
+    headline: "A good night at the counting house: 3 PRs merged and 1 issue closed in 6 h 0 min.",
+    settled: "4 accounts settled, 3 of them merged.",
+    inDefault: "7 accounts are in default; the complaints are in the table.",
+    refused: "We turned away 118 issues the rules say we must not touch.",
+    incidents: "2 incidents, 1 crash, and the breaker tripped 1 time.",
+  };
 
-  it("uses the model's paragraphs when every number in them is in the data", async () => {
+  it("keeps a clean paragraph, and fills each placeholder with the real number", async () => {
     const { notes, note } = notesOf();
     const ask = modelSays(good);
     const report = await writeMorningReport(full(), ask, note);
-    for (const text of Object.values(good)) expect(report).toContain(text);
+    for (const text of Object.values(goodFilled)) expect(report).toContain(text);
+    expect(report).toContain(good.needs);
+    expect(report).not.toContain("{");
     expect(notes).toEqual([]);
     expect(ask.agents[0]?.name).toBe("clerk");
-    expect(JSON.parse(ask.inputs[0] ?? "{}")).toEqual(JSON.parse(JSON.stringify(full())));
   });
 
-  it("accepts a short form of a commit SHA that is in the data, and a decimal written as the data has it", async () => {
-    const ask = modelSays({ headline: "Coverage went from 81.5% to 82.25%; the red run was at 9f8e7d6c5b4a and the last green commit aaaa1111bbbb2222." });
-    const report = await writeMorningReport(full(), ask);
-    expect(report).toContain("the red run was at 9f8e7d6c5b4a");
+  it("gives the model the placeholder names and meanings with the data, never a value", async () => {
+    const ask = modelSays(good);
+    await writeMorningReport(full(), ask);
+    const input = JSON.parse(ask.inputs[0] ?? "{}") as { placeholders: Record<string, string>; data: unknown };
+    expect(input.data).toEqual(JSON.parse(JSON.stringify(full())));
+    expect(input.placeholders["{prsMerged}"]).toBe("PRs merged");
+    expect(Object.values(input.placeholders).every((meaning) => !/\d/.test(meaning))).toBe(true);
+    expect(ask.agents[0]?.instructions).toContain("never write a number");
   });
 
-  it("replaces a paragraph with an invented number, and says which one", async () => {
+  it("replaces a paragraph with a number word, and says which one", async () => {
     const { notes, note } = notesOf();
-    const report = await writeMorningReport(full(), modelSays({ ...good, headline: "We merged 99 PRs and closed 1 issue." }), note);
-    expect(report).not.toContain("We merged 99");
+    const report = await writeMorningReport(full(), modelSays({ ...good, headline: "This was a good night for nine PRs plus one more." }), note);
+    expect(report).not.toContain("nine PRs");
     expect(report).toContain("Night of 2026-12-19: 3 PR(s) merged and 1 issue(s) closed.");
-    expect(report).toContain(good.settled);
-    expect(notes).toEqual(['clerk: paragraph "headline" replaced by the code-written sentence: it has numbers that are not in the data (99)']);
+    expect(report).toContain(goodFilled.settled);
+    expect(notes).toEqual(['clerk: paragraph "headline" replaced by the code-written sentence: it has a number word (nine)']);
   });
 
-  it("replaces a paragraph with an invented PR number", async () => {
-    const report = await writeMorningReport(full(), modelSays({ ...good, settled: "PR #999 was settled." }));
-    expect(report).not.toContain("#999");
-    expect(report).toContain("4 account(s) settled.");
+  it("replaces a paragraph with 'twice'", async () => {
+    const report = await writeMorningReport(full(), modelSays({ ...good, incidents: "The breaker tripped twice." }));
+    expect(report).not.toContain("twice");
+    expect(report).toContain("2 incident(s), 1 crash(es)");
   });
 
-  it("replaces a paragraph with an invented SHA, and one with a wrong decimal", async () => {
+  it("replaces a paragraph with a digit: '8 scans', a PR number, a SHA", async () => {
     const { notes, note } = notesOf();
-    const report = await writeMorningReport(full(), modelSays({ ...good, suspects: "Blame commit deadbeef12.", inDefault: "Coverage fell to 82.5%." }), note);
-    expect(report).not.toContain("deadbeef12");
-    expect(report).not.toContain("82.5");
-    expect(report).toContain("7 account(s) in default");
-    expect(notes).toHaveLength(2);
+    const report = await writeMorningReport(full(), modelSays({ ...good, refused: "The crew refused 8 scans.", settled: "PR #12 was settled.", suspects: "Blame commit 9f8e7d6c5b4a." }), note);
+    expect(report).not.toContain("refused 8 scans");
+    expect(report).not.toContain("#12 was settled");
+    expect(report).toContain("The Scout refused 118 issue(s) over 2 scan(s)");
+    expect(report).toContain("4 account(s) settled.");
+    expect(notes).toHaveLength(3);
+    expect(notes.every((n) => n.endsWith("it has a digit: the model never writes a number"))).toBe(true);
+  });
+
+  it("replaces a paragraph with a placeholder that is not in the map", async () => {
+    const { notes, note } = notesOf();
+    const report = await writeMorningReport(full(), modelSays({ ...good, settled: "{unknown} accounts settled." }), note);
+    expect(report).not.toContain("{unknown}");
+    expect(report).toContain("4 account(s) settled.");
+    expect(notes).toEqual(['clerk: paragraph "settled" replaced by the code-written sentence: it has a placeholder that is not known ({unknown})']);
+  });
+
+  it("replaces a paragraph that uses a placeholder with no value tonight", async () => {
+    const data = buildReportData(fixtureInput({ measuresAfter: undefined }));
+    const report = await writeMorningReport(data, modelSays({ headline: "Debt recovered: {debtRecovered}." }));
+    expect(report).toContain("The debt change is unavailable");
+    expect(report).not.toContain("{debtRecovered}");
   });
 
   it("replaces a paragraph that is empty, too long, or holds a table, a heading or a code block", async () => {
@@ -162,7 +208,7 @@ describe("writeMorningReport: the model's prose", () => {
 
   it("falls back for a missing or non-string paragraph, section by section", async () => {
     const report = await writeMorningReport(full(), modelSays({ headline: good.headline, settled: 5 }));
-    expect(report).toContain(good.headline);
+    expect(report).toContain(goodFilled.headline);
     expect(report).toContain("4 account(s) settled.");
   });
 
@@ -194,9 +240,9 @@ describe("writeMorningReport: the model's prose", () => {
   });
 
   it("works through the real model port on a scripted model, with the schema accepted", async () => {
-    const provider = localModel(JSON.stringify({ headline: "Three PRs merged tonight, 3 in all.", suspects: "s", settled: "s", inDefault: "s", refused: "s", incidents: "s", needs: "s" }));
+    const provider = localModel(JSON.stringify({ headline: "{prsMerged} PRs merged tonight.", suspects: "s", settled: "s", inDefault: "s", refused: "s", incidents: "s", needs: "s" }));
     const report = await writeMorningReport(full(), createModelPort(provider));
-    expect(report).toContain("Three PRs merged tonight, 3 in all.");
+    expect(report).toContain("3 PRs merged tonight.");
   });
 
   it("falls back through the real model port when the scripted model answers nonsense", async () => {
@@ -238,7 +284,7 @@ describe("writeMorningReport: every number comes from the data", () => {
     ["an empty night", empty],
     ["a night without measures", unmeasured],
   ];
-  const prose = { headline: "Debt fell by 2 h 0 min; see 82.25% coverage and PR #12.", settled: "4 settled.", needs: "9f8e7d6c5b4a is the red commit." };
+  const prose = { headline: "Debt fell by 2 h 0 min; see 82.25% coverage and PR #12.", settled: "4 settled.", needs: "9f8e7d6c5b4a is the red commit.", incidents: "{incidents} incidents." };
 
   for (const [name, data] of scenarios) {
     it(`holds for ${name}, with no model, a polite one, and one that lies`, async () => {

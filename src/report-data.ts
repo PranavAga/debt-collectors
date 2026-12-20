@@ -1,6 +1,8 @@
 import type { Measures, Night } from "./night.ts";
 import { TERMINAL_STATES } from "./state.ts";
-import type { Closure, Job } from "./state.ts";
+import type { Closure, Job, JobState } from "./state.ts";
+
+const QUEUED_STATES: readonly JobState[] = ["DISCOVERED", "TRIAGED"];
 
 // ---- the log ---------------------------------------------------------------------------------
 
@@ -17,6 +19,12 @@ export type LogEvent = {
 export type ParsedLog = { events: LogEvent[]; skipped: number };
 
 const COMPLAINT_MAX = 300;
+const TRIAGE_TEXT_MAX = 120;
+const TRIAGE_TEXTS_SHOWN = 5;
+const TRIAGE_PREFIX = "triage:";
+const TRIAGE_SKIP = "triage-skip";
+const TIRION_EXIT_PREFIX = "tirion exited with code ";
+const CHECKS = ["scope", "size", "whitespace", "eslint", "tsc", "jest", "counts", "line"];
 const NO_JOB = "-";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,6 +89,9 @@ export type Headline = {
   issuesClosed: number;
   mergedPrs: number;
   jobsByState: Array<{ state: string; count: number }>;
+  /** Jobs still `DISCOVERED` or `TRIAGED`: queued (for example after the PR cap), never started. */
+  jobsQueued: number;
+  /** Jobs in any other non-terminal state when the crew stopped. */
   jobsInFlight: number;
   masterGate: "green" | "red" | "unknown";
   lastGreenSha?: string;
@@ -116,16 +127,19 @@ export type DefaultRow = {
 
 export type Tally = { reason: string; count: number };
 
+/** The texts of the jobs the triage skipped: the first few, each cut, and how many more there are. */
+export type TriageTexts = { shown: string[]; more: number };
+
 export type IncidentRow = { time: string; agent: string; job: string; message: string };
 
 export type FailingRun = { runId?: number; url?: string; headSha?: string; message: string };
 
 export type SuspectRow = { key: string; rule: string; file: string; pr?: number; prUrl?: string; mergeSha?: string };
 
-export type NeedCode = "red-master" | "label-only-lock" | "open-pr" | "unverified-merge" | "pending-closure";
+export type NeedCode = "red-master" | "label-only-lock" | "open-pr" | "unverified-merge" | "pending-closure" | "queued-carry-over";
 
-/** A thing a human has to do, as a code: the Clerk words it. */
-export type Need = { code: NeedCode; job?: string; pr?: number; prUrl?: string; detail?: string; runUrl?: string };
+/** A thing a human has to do, as a code: the report words it. */
+export type Need = { code: NeedCode; job?: string; pr?: number; prUrl?: string; detail?: string; runUrl?: string; count?: number };
 
 export type Counts = {
   settled: number;
@@ -152,14 +166,15 @@ export type ReportData = {
   headline: Headline;
   settled: SettledRow[];
   inDefault: { rows: DefaultRow[]; byClass: Array<{ reasonClass: string; count: number }> };
-  refused: { scans: number; scoutSkipped: Tally[]; skippedJobs: Tally[] };
+  refused: { scans: number; scoutSkipped: Tally[]; skippedJobs: Tally[]; triage: TriageTexts };
   incidents: {
     items: IncidentRow[];
     breakerTrips: IncidentRow[];
     crashes: IncidentRow[];
     resumes: IncidentRow[];
     restarts: number;
-    flakySuites: Array<{ job: string; suites: string[] }>;
+    /** Each suite once, repo-relative, with the jobs it was flaky in. */
+    flakySuites: Array<{ suite: string; jobs: string[] }>;
   };
   /** Present only after a red `master` (or in `label-only` mode set by the watch). */
   suspects?: { failingRuns: FailingRun[]; lastGreenSha?: string; jobs: SuspectRow[] };
@@ -174,6 +189,8 @@ export type ReportInput = {
   night: Night;
   measuresBefore?: Measures;
   measuresAfter?: Measures;
+  /** The config's `worktreeDir`: flaky suites recorded with absolute worktree paths are shown relative to it. */
+  worktreeDir?: string;
 };
 
 // ---- small helpers ---------------------------------------------------------------------------
@@ -207,11 +224,36 @@ function isSlug(text: string): boolean {
   return true;
 }
 
-/** `merge-conflict`, `skeptic`, `sonar-timeout` ...: the reason up to its first colon, when that is a plain word. */
+function isDigits(text: string): boolean {
+  if (text === "") return false;
+  for (const ch of text) if (ch < "0" || ch > "9") return false;
+  return true;
+}
+
+/** `tirion-exit-1` for `tirion exited with code 1`; `undefined` for any other text. */
+function tirionExitClass(text: string): string | undefined {
+  if (!text.startsWith(TIRION_EXIT_PREFIX)) return undefined;
+  const code = text.slice(TIRION_EXIT_PREFIX.length).split(/\s/, 1)[0] ?? "";
+  return isDigits(code) ? `tirion-exit-${code}` : undefined;
+}
+
+/** `no-change` for a failed scope check that saw nothing change, `eslint-failed` for any other `<check> failed...`. */
+function failedCheckClass(text: string): string | undefined {
+  const [check = "", verb = ""] = text.split(" ", 2);
+  if (!CHECKS.includes(check) || verb.replace(/:$/, "") !== "failed") return undefined;
+  return check === "scope" && text.includes("nothing changed") ? "no-change" : `${check}-failed`;
+}
+
+/**
+ * `merge-conflict`, `skeptic`, `sonar-timeout` ...: the reason up to its first colon, when that is a plain word;
+ * else `tirion-exit-<code>`, `no-change` or `<check>-failed`; anything else is `other`.
+ */
 export function reasonClassOf(reason: string | undefined): string {
   if (reason === undefined || reason.trim() === "") return "unknown";
-  const head = (reason.split(":")[0] ?? "").trim();
-  return isSlug(head) ? head : "other";
+  const text = reason.trim();
+  const head = (text.split(":")[0] ?? "").trim();
+  if (isSlug(head)) return head;
+  return tirionExitClass(text) ?? failedCheckClass(text) ?? "other";
 }
 
 function tally<T>(items: readonly T[], key: (item: T) => string): Tally[] {
@@ -342,7 +384,8 @@ function headlineOf(input: ReportInput, events: readonly LogEvent[], before: Mea
     issuesClosed: jobs.filter((job) => job.closure === "closed").length,
     mergedPrs: jobs.filter((job) => job.state === "MERGED").length,
     jobsByState: TERMINAL_STATES.map((state) => ({ state, count: jobs.filter((job) => job.state === state).length })),
-    jobsInFlight: jobs.filter((job) => !TERMINAL_STATES.includes(job.state)).length,
+    jobsQueued: jobs.filter((job) => QUEUED_STATES.includes(job.state)).length,
+    jobsInFlight: jobs.filter((job) => !TERMINAL_STATES.includes(job.state) && !QUEUED_STATES.includes(job.state)).length,
     masterGate: masterGateOf(events, night),
     ...(night.lastGreenSha === undefined ? {} : { lastGreenSha: night.lastGreenSha }),
     heartbeats: events.filter((event) => event.step === "heartbeat").length,
@@ -428,7 +471,45 @@ function scoutSkips(events: readonly LogEvent[]): { scans: number; skipped: Tall
   return { scans, skipped: [...sums].map(([reason, n]) => ({ reason, count: n })).sort(byCountThenName) };
 }
 
-function incidentsOf(jobs: readonly Job[], events: readonly LogEvent[]): ReportData["incidents"] {
+function slashes(path: string): string {
+  return path.split("\\").join("/");
+}
+
+/**
+ * A suite as the repo knows it: `src/a.test.ts`. An old record holds the absolute worktree path
+ * (`<worktreeDir>/<n>/src/a.test.ts`, either slash); everything up to and including `<n>/` is cut.
+ */
+export function repoRelativeSuite(name: string, worktreeDir: string | undefined): string {
+  const path = slashes(name);
+  if (worktreeDir === undefined) return path;
+  let base = slashes(worktreeDir);
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  const prefix = `${base}/`;
+  if (!path.toLowerCase().startsWith(prefix.toLowerCase())) return path;
+  const rest = path.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  return slash > 0 && isDigits(rest.slice(0, slash)) ? rest.slice(slash + 1) : path;
+}
+
+function bySuiteThenJobs(a: { suite: string; jobs: string[] }, b: { suite: string; jobs: string[] }): number {
+  return b.jobs.length - a.jobs.length || a.suite.localeCompare(b.suite);
+}
+
+/** Each flaky suite once, repo-relative, with the jobs it was flaky in. */
+function flakySuitesOf(jobs: readonly Job[], worktreeDir: string | undefined): ReportData["incidents"]["flakySuites"] {
+  const bySuite = new Map<string, string[]>();
+  for (const job of jobs) {
+    for (const name of job.flakySuites) {
+      const suite = repoRelativeSuite(name, worktreeDir);
+      const owners = bySuite.get(suite) ?? [];
+      if (!owners.includes(job.key)) owners.push(job.key);
+      bySuite.set(suite, owners);
+    }
+  }
+  return [...bySuite].map(([suite, owners]) => ({ suite, jobs: owners })).sort(bySuiteThenJobs);
+}
+
+function incidentsOf(jobs: readonly Job[], events: readonly LogEvent[], worktreeDir: string | undefined): ReportData["incidents"] {
   const ordered = inTimeOrder(events);
   const pick = (agent: string, step: string, jobId?: string) => ordered.filter((e) => e.agent === agent && e.step === step && (jobId === undefined || e.job === jobId)).map(toIncident);
   return {
@@ -437,7 +518,7 @@ function incidentsOf(jobs: readonly Job[], events: readonly LogEvent[]): ReportD
     crashes: pick("crew", "crash"),
     resumes: pick("crew", "resume", NO_JOB),
     restarts: Math.max(0, events.filter((event) => event.agent === "crew" && event.step === "start").length - 1),
-    flakySuites: jobs.filter((job) => job.flakySuites.length > 0).map((job) => ({ job: job.key, suites: [...job.flakySuites] })),
+    flakySuites: flakySuitesOf(jobs, worktreeDir),
   };
 }
 
@@ -504,10 +585,23 @@ function needsOf(input: ReportInput, events: readonly LogEvent[]): Need[] {
   for (const job of jobs.filter((j) => j.state === "MERGED" && j.verifiedOnMaster === true && j.closure !== "closed")) {
     needs.push({ code: "pending-closure", ...withPr(job, repo) });
   }
+  const queued = jobs.filter((job) => QUEUED_STATES.includes(job.state)).length;
+  if (queued > 0) needs.push({ code: "queued-carry-over", count: queued });
   return needs;
 }
 
 // ---- the whole report ------------------------------------------------------------------------
+
+function skipReasonOf(job: Job): string {
+  const reason = job.reason ?? "no reason recorded";
+  return reason.startsWith(TRIAGE_PREFIX) ? TRIAGE_SKIP : reason;
+}
+
+/** The texts behind the `triage-skip` row: at most five, each cut to 120 characters, and how many more. */
+function triageTextsOf(jobs: readonly Job[]): TriageTexts {
+  const texts = jobs.filter((job) => job.state === "SKIPPED" && skipReasonOf(job) === TRIAGE_SKIP).map((job) => cut((job.reason ?? "").slice(TRIAGE_PREFIX.length), TRIAGE_TEXT_MAX));
+  return { shown: texts.slice(0, TRIAGE_TEXTS_SHOWN), more: Math.max(0, texts.length - TRIAGE_TEXTS_SHOWN) };
+}
 
 function sumOf(rows: readonly Tally[]): number {
   return rows.reduce((sum, row) => sum + row.count, 0);
@@ -549,9 +643,10 @@ export function buildReportData(input: ReportInput): ReportData {
     refused: {
       scans: scout.scans,
       scoutSkipped: scout.skipped,
-      skippedJobs: tally(jobs.filter((job) => job.state === "SKIPPED"), (job) => job.reason ?? "no reason recorded"),
+      skippedJobs: tally(jobs.filter((job) => job.state === "SKIPPED"), skipReasonOf),
+      triage: triageTextsOf(jobs),
     },
-    incidents: incidentsOf(jobs, events),
+    incidents: incidentsOf(jobs, events, input.worktreeDir),
     ...(suspects === undefined ? {} : { suspects }),
     needs: needsOf(sorted, events),
   };

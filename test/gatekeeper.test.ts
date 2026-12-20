@@ -229,6 +229,7 @@ const FAILED_SUITES = {
   ],
 };
 
+
 describe("localChecks: jest", () => {
   it("passes a flaky suite that passes on the rerun, and records it", async () => {
     const s = setup({ jest: [{ code: 1, report: FAILED_SUITES }, { code: 0 }] });
@@ -238,6 +239,19 @@ describe("localChecks: jest", () => {
     const rerun = s.run.lines().find((line) => line.includes("--runTestsByPath"));
     expect(rerun).toContain("--runTestsByPath /wt/src/a.test.ts");
     expect(rerun).not.toContain("b.test.ts");
+  });
+
+  it("reruns by absolute path but records each flaky suite relative to the worktree, with forward slashes", async () => {
+    const wt = tempDir();
+    mkdirSync(join(wt, "src"), { recursive: true });
+    writeFileSync(join(wt, FILE), GOOD_TEXT);
+    const absolute = [join(wt, "src", "main", "a.test.ts"), join(wt, "src", "b.test.ts")];
+    const report = { testResults: absolute.map((name) => ({ name, status: "failed", message: "boom" })) };
+    const s = setup({ jest: [{ code: 1, report }, { code: 0 }] }, { wt });
+    const cert = await s.check();
+    expect(cert.verdict).toBe("pass");
+    expect(cert.flakySuites).toEqual(["src/main/a.test.ts", "src/b.test.ts"]);
+    expect(s.run.lines().find((line) => line.includes("--runTestsByPath"))).toContain(`--runTestsByPath ${absolute.join(" ")}`);
   });
 
   it("fails when the suite fails again, with the failure message lines", async () => {
