@@ -186,12 +186,15 @@ type World = {
   wsDiff: string;
   failRemove: boolean;
   failDiff: boolean;
+  /** The job's local branch exists (`rev-parse` finds it) until `git branch -D` runs. */
+  branchExists: boolean;
+  failBranchDelete: boolean;
   /** One answer per eslint run, in order; `eslint` answers when it is empty. */
   eslintQueue: Reply[];
 };
 
 function newWorld(): World {
-  return { added: false, calls: [], text: TEXT, eslint: {}, wsDiff: RAW_DIFF, failRemove: false, failDiff: false, eslintQueue: [] };
+  return { added: false, calls: [], text: TEXT, eslint: {}, wsDiff: RAW_DIFF, failRemove: false, failDiff: false, branchExists: false, failBranchDelete: false, eslintQueue: [] };
 }
 
 /** A fake git and target: the worktree comes into being on `git worktree add`, and every check passes unless told otherwise. */
@@ -204,14 +207,22 @@ function worldRunner(config: NightConfig, world: World): FakeRunner {
   return createFakeRunner((line: string, call: Call) => {
     world.calls.push(line);
     if (line === "git worktree list --porcelain") return listing();
-    if (line.startsWith("git rev-parse --verify --quiet")) return { code: 1 };
+    if (line.startsWith("git rev-parse --verify --quiet")) return world.branchExists ? undefined : { code: 1 };
+    if (line === "git branch -D night/K1") {
+      if (world.failBranchDelete) return { code: 1, stderr: "checked out in a worktree" };
+      world.branchExists = false;
+      return undefined;
+    }
     if (line.startsWith("git rev-parse --verify origin")) return { stdout: "base1\n" };
     if (line === "git merge-base HEAD origin/master") return { stdout: "base1\n" };
     if (line.startsWith("git worktree add")) {
-      const path = call.args[4] ?? "";
+      // The worktree path is the last-but-one argument in both `worktree add -b <branch> <path> <base>` and `worktree add <path> <branch>`.
+      const path = call.args[call.args.length - 2];
+      if (path === undefined) throw new Error(`fake git: no worktree path in ${line}`);
       mkdirSync(dirname(join(path, FILE)), { recursive: true });
       writeFileSync(join(path, FILE), world.text);
       world.added = true;
+      if (call.args.includes("-b")) world.branchExists = true; // as real git: `-b` creates the branch
     }
     if (line.startsWith("git reset --hard")) writeFileSync(join(String(call.options.cwd), FILE), world.text);
     if (line.startsWith("git worktree remove")) {
@@ -349,7 +360,7 @@ describe("the job workflow", () => {
     expect(t.world.calls).toContain(
       "git -c user.name=Debt Collectors -c user.email=night-shift@debt-collectors.invalid commit -m Fix typescript:S7773 in src/main/a.ts (SonarQube K1)",
     );
-    expect(t.world.calls.some((line) => line.includes("worktree remove") || line.includes("push") || line.includes("ls-remote"))).toBe(false);
+    expect(t.world.calls.some((line) => line.includes("worktree remove") || line.includes("branch -D") || line.includes("push") || line.includes("ls-remote"))).toBe(false);
     expect(t.lock.holder()).toBeUndefined();
   });
 
@@ -371,7 +382,7 @@ describe("the job workflow", () => {
     expect(t.world.calls.filter((line) => line.includes("sonar-eslint-report.js"))).toHaveLength(2); // before and after
   });
 
-  it("abandons a job whose Fixer failed: diff saved, worktree removed, branch kept, later steps do nothing", async () => {
+  it("abandons a job whose Fixer failed: diff saved, worktree removed, local branch deleted, later steps do nothing", async () => {
     const world = newWorld();
     world.text = "const a = 1;\nconst b = 2;\n";
     const t = await rig({ world });
@@ -381,7 +392,7 @@ describe("the job workflow", () => {
     expect(readFileSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a2.diff"), "utf8")).toBe("ABANDON DIFF"); // the retry was attempt 2
     const calls = t.world.calls;
     expect(calls.some((line) => line.startsWith("git worktree remove --force"))).toBe(true);
-    expect(calls.some((line) => line.includes("branch -D") || line.includes("branch -d"))).toBe(false);
+    expect(calls).toContain("git branch -D night/K1");
     expect(calls.some((line) => line.includes("eslint.js") || line.includes(" commit -m"))).toBe(false);
     expect(t.lock.holder()).toBeUndefined();
   });
@@ -419,6 +430,17 @@ describe("the job workflow", () => {
     expect(messages.some((m) => m.startsWith("could not save the diff: git diff"))).toBe(true);
     expect(messages.some((m) => m.startsWith("could not remove the worktree: git worktree remove"))).toBe(true);
     expect(existsSync(join(t.config.runsDir, "2026-12-19", "diffs", "K1-a2.diff"))).toBe(false);
+  });
+
+  it("keeps going when deleting the local branch fails: logged as cleanup, the job still ABANDONED", async () => {
+    const world = newWorld();
+    world.text = "nothing here\n";
+    world.failBranchDelete = true;
+    const t = await rig({ world });
+    await t.go();
+    expect(t.store.get("K1")?.state).toBe("ABANDONED");
+    const cleanup = t.events().filter((e) => e.step === "cleanup").map((e) => e.msg);
+    expect(cleanup).toContain("could not delete the local branch night/K1: git branch -D night/K1: exit 1: checked out in a worktree");
   });
 
   it("does nothing more for a job that already ended: a second run leaves LOCAL_DONE alone", async () => {

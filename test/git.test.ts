@@ -18,6 +18,7 @@ import {
   remoteBranchSha,
   removeJunction,
   removeWorktree,
+  deleteLocalBranch,
   MainRepoLockError,
   removeStaleIndexLock,
   resetTo,
@@ -448,6 +449,29 @@ describe("removeWorktree", () => {
     const runner = createFakeRunner(() => ({ status: "timeout" }));
     await expect(removeWorktree(runner, { targetDir, worktreeDir, jobNumber: 7 })).rejects.toMatchObject({ kind: "timeout" });
     expect(runner.calls).toHaveLength(1);
+  });
+});
+
+describe("deleteLocalBranch", () => {
+  it("checks that the branch exists, then deletes it with git branch -D", async () => {
+    const { targetDir } = layout();
+    const runner = createFakeRunner();
+    expect(await deleteLocalBranch(runner, targetDir, "night/K1")).toBe(true);
+    expect(runner.lines()).toEqual(["git rev-parse --verify --quiet refs/heads/night/K1", "git branch -D night/K1"]);
+    expect(runner.calls.every((c) => c.options.cwd === targetDir)).toBe(true);
+  });
+
+  it("is a no-op when the branch is already gone", async () => {
+    const { targetDir } = layout();
+    const runner = createFakeRunner((line) => (line.startsWith("git rev-parse") ? { code: 1 } : undefined));
+    expect(await deleteLocalBranch(runner, targetDir, "night/K1")).toBe(false);
+    expect(runner.lines()).toEqual(["git rev-parse --verify --quiet refs/heads/night/K1"]);
+  });
+
+  it("throws when git refuses the delete", async () => {
+    const { targetDir } = layout();
+    const runner = createFakeRunner((line) => (line === "git branch -D night/K1" ? { code: 1, stderr: "checked out" } : undefined));
+    await expect(deleteLocalBranch(runner, targetDir, "night/K1")).rejects.toMatchObject({ kind: "exited" });
   });
 });
 

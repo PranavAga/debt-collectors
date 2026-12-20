@@ -7,7 +7,7 @@ import { FixerAbortedError } from "./fixer-stub.ts";
 import type { Fixer } from "./fixer-stub.ts";
 import { fixWithRetry, checksDirFor, RAW_DIFF_FILE } from "./fixer.ts";
 import { countRules } from "./gatekeeper.ts";
-import { branchFor, commitFiles, diff, ensureJunction, ensureWorktree, removeWorktree, worktreePath } from "./git.ts";
+import { branchFor, commitFiles, deleteLocalBranch, diff, ensureJunction, ensureWorktree, removeWorktree, worktreePath } from "./git.ts";
 import type { Logger } from "./log.ts";
 import type { OwnedLock } from "./mutex.ts";
 import type { CommandRunner } from "./proc.ts";
@@ -163,7 +163,22 @@ function withPrNote(job: Job, reason: string): string {
   return job.prNumber === undefined ? reason : `${reason} (PR #${job.prNumber} stays open)`;
 }
 
-/** Ends the job ABANDONED: diff saved, worktree removed (junction first, branch kept), then the state. */
+/**
+ * Deletes the job's local branch once its worktree is gone. Only for a job that ends MERGED or ABANDONED:
+ * a LOCAL_DONE or LABELLED branch is the only copy of its fix, or is kept for a human. A failure is logged, never fatal.
+ */
+export async function dropLocalBranch(deps: WorkflowDeps, job: Job): Promise<void> {
+  if (job.branch === undefined) return;
+  try {
+    if (await deleteLocalBranch(deps.run, deps.config.targetDir, job.branch)) {
+      deps.logger.event("job", job.key, "cleanup", `deleted the local branch ${job.branch}`);
+    }
+  } catch (error) {
+    deps.logger.event("job", job.key, "cleanup", `could not delete the local branch ${job.branch}: ${describeError(error)}`);
+  }
+}
+
+/** Ends the job ABANDONED: diff saved, worktree removed (junction first), local branch deleted, then the state. */
 export async function abandon(deps: WorkflowDeps, job: Job, reason: string): Promise<JsonObject> {
   await saveDiff(deps, job);
   try {
@@ -171,6 +186,7 @@ export async function abandon(deps: WorkflowDeps, job: Job, reason: string): Pro
   } catch (error) {
     deps.logger.event("job", job.key, "cleanup", `could not remove the worktree: ${describeError(error)}`);
   }
+  await dropLocalBranch(deps, job);
   const ended = deps.store.setState(job.key, "ABANDONED", { reason });
   deps.logger.event("job", job.key, "ABANDONED", withPrNote(job, reason));
   deps.lock.release(job.key);
@@ -179,7 +195,7 @@ export async function abandon(deps: WorkflowDeps, job: Job, reason: string): Pro
 
 /**
  * Abandons a job from outside the workflow (a step threw, or a resume was refused), through the same
- * path the steps use: diff saved, worktree removed with the junction first, branch kept, the state
+ * path the steps use: diff saved, worktree removed with the junction first, local branch deleted, the state
  * written, an `ABANDONED` event logged. A job that already ended is returned as it is.
  */
 export async function abandonJob(deps: WorkflowDeps, key: string, reason: string): Promise<Job> {

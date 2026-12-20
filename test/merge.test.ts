@@ -186,6 +186,7 @@ describe("the merge tool", () => {
     expect(t.job()).toMatchObject({ state: "MERGED", mergeSha: MERGE_SHA });
     expect(t.world.deleted).toEqual(["night/K1"]);
     expect(t.calls).toContain("git worktree prune");
+    expect(t.calls).toContain("git branch -D night/K1");
     expect(t.messages("MERGED")).toEqual([`PR #7 https://github.com/${REPO}/pull/7 merged (squash); merge commit ${MERGE_SHA}`]);
     expect(t.messages("incident")).toEqual([]);
   });

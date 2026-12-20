@@ -10,7 +10,7 @@ import { dropWorktree, labelStep } from "./publish.ts";
 import type { PublishDeps } from "./publish.ts";
 import { isTerminal } from "./state.ts";
 import type { Job } from "./state.ts";
-import { TOOL_NAMES, abandon, describeError, finished, jobTool, mustGet, reached, worktreeOf } from "./workflow.ts";
+import { TOOL_NAMES, abandon, describeError, dropLocalBranch, finished, jobTool, mustGet, reached, worktreeOf } from "./workflow.ts";
 
 /** What `gh pr merge` says when GitHub cannot make the merge commit (the PR conflicts with the base). */
 const CONFLICT_PATTERN = /not mergeable|cannot be cleanly|merge conflict/i;
@@ -41,7 +41,7 @@ function refuse(deps: MergeDeps, job: Job, reason: string): Promise<JsonObject> 
   return abandon(deps, job, reason);
 }
 
-/** Deletes the merged branch on the remote and removes the worktree. Neither can undo the merge, so a failure is only logged. */
+/** Deletes the merged branch on the remote, removes the worktree, then deletes the local branch. None of it can undo the merge, so a failure is only logged. */
 async function cleanUp(deps: MergeDeps, job: Job): Promise<void> {
   if (job.branch !== undefined) {
     try {
@@ -52,6 +52,7 @@ async function cleanUp(deps: MergeDeps, job: Job): Promise<void> {
     }
   }
   await dropWorktree(deps, job);
+  await dropLocalBranch(deps, job);
 }
 
 /** The PR is merged: the job is `MERGED` (the merge SHA stored) first, then the cleanup. */

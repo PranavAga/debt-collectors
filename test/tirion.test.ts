@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { LocalSandbox } from "@future-agi/omega-core";
 import type { Sandbox, SubagentRunInput, SubagentRunResult } from "@future-agi/omega-core";
 import { describe, expect, it, vi } from "vitest";
@@ -37,7 +37,7 @@ describe("tirionArgs", () => {
     });
     expect(args).toEqual([
       "-C", join(root, "wt", "7"),
-      "--prompt", `@${join(root, "prompts", "K1-a1.md")}`,
+      "--prompt", "-",
       "--mode", "build",
       "--access", "workspace",
       "--in-process",
@@ -58,8 +58,7 @@ describe("tirionArgs", () => {
   it("makes a relative path absolute, and takes the limits and the attempt from its inputs", () => {
     const args = tirionArgs({ wt: "wt/7", promptFile: "p/K1-a2.md", resultFile: "r.json", key: "K1", attempt: 2, config });
     expect(isAbsolute(args[1] ?? "")).toBe(true);
-    expect(args[3]?.startsWith("@")).toBe(true);
-    expect(isAbsolute(args[3]?.slice(1) ?? "")).toBe(true);
+    expect(args[3]).toBe("-");
     expect(args).toContain("fix-K1-a2");
     expect(isAbsolute(args[args.indexOf("--result-file") + 1] ?? "")).toBe(true);
     const tight = { tirion: { ...config.tirion, maxModelRequests: 3, timeoutSec: 60 } };
@@ -274,7 +273,10 @@ function rig(answer: (input: SubagentRunInput, onPid: (pid: number) => void) => 
       .trimEnd()
       .split("\n")
       .map((line) => JSON.parse(line) as { agent: string; step: string; msg: string; data?: Record<string, unknown> });
-  const input = { key: "K1", attempt: 1, wt: join(root, "wt", "1"), promptFile: join(nightDir, "prompts", "K1-a1.md"), signal: new AbortController().signal };
+  const promptFile = join(nightDir, "prompts", "K1-a1.md");
+  mkdirSync(dirname(promptFile), { recursive: true });
+  writeFileSync(promptFile, "# Fix K1\n\nThe prompt text.\n");
+  const input = { key: "K1", attempt: 1, wt: join(root, "wt", "1"), promptFile, signal: new AbortController().signal };
   return { root, nightDir, logger, inputs, kills, deps, events, input };
 }
 
@@ -294,9 +296,15 @@ describe("runTirion", () => {
     expect(result.summary?.sessionId).toBe("sess_1");
     expect(result.resultFile).toBe(join(t.logger.dir, "tirion", "K1-a1.json"));
     const [call] = t.inputs;
+    const args = call?.profile.args ?? [];
     expect(call?.profile.command).toBe("tirion");
     expect(call?.profile.env).toEqual(tirionEnv(config));
     expect(call?.profile.args).toContain("fix-K1-a1");
+    expect(call?.profile.args).toContain("--prompt");
+    expect(call?.stdin).toBe(readFileSync(t.input.promptFile, "utf8"));
+    expect(args.some((arg) => arg.includes(t.nightDir))).toBe(false);
+    expect(args.some((arg) => arg.includes("debt-collectors"))).toBe(false);
+    expect(args.some((arg) => arg.startsWith("@"))).toBe(false);
     expect(call?.traceValueFree).toBe(true);
     const lines = t.events().filter((e) => e.agent === "tirion");
     expect(lines.map((e) => e.msg)).toEqual([
@@ -320,6 +328,7 @@ describe("runTirion", () => {
       ["reopen", "tirion fix-K1-a1 reopened"],
     ]);
     expect(t.inputs.every((i) => i.profile.command === exe)).toBe(true);
+    expect(t.inputs.every((i) => i.stdin === t.inputs[0]?.stdin)).toBe(true);
     const args = lines[1]?.data?.["args"] as string[];
     expect(args[args.indexOf("--session-id") + 1]).toBe("fix-K1-a1");
   });

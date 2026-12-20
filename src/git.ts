@@ -425,3 +425,13 @@ export async function removeWorktree(runner: CommandRunner, options: RemoveWorkt
   }
   await git(runner, targetDir, ["worktree", "prune"]);
 }
+
+/**
+ * Deletes the local branch `branch` in the target repo (`git branch -D`). Call it once the branch's worktree
+ * is gone: git refuses to delete a branch a worktree has checked out. `false` when the branch is already gone.
+ */
+export async function deleteLocalBranch(runner: CommandRunner, targetDir: string, branch: string): Promise<boolean> {
+  if (!(await branchExists(runner, targetDir, branch))) return false;
+  await git(runner, targetDir, ["branch", "-D", branch]);
+  return true;
+}

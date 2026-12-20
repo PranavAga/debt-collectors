@@ -42,14 +42,14 @@ export type TirionArgsInput = {
 };
 
 /**
- * The fix command's arguments. Every path is absolute: `-C` is also where Tirion resolves a relative
- * `@path` prompt, so a relative prompt path would be looked up inside the worktree.
+ * The fix command's arguments. The prompt is read from stdin (`--prompt -`), so the model's first message
+ * holds the prompt text and nothing about the crew's own folders. Every other path is absolute.
  */
 export function tirionArgs(input: TirionArgsInput): string[] {
   const { tirion } = input.config;
   return [
     "-C", resolve(input.wt),
-    "--prompt", `@${resolve(input.promptFile)}`,
+    "--prompt", "-",
     "--mode", "build",
     "--access", "workspace",
     "--in-process",
@@ -314,6 +314,7 @@ export async function runTirion(deps: TirionDeps, input: TirionRunInput): Promis
   try {
     run = await (deps.runner ?? new CommandSubagentRunner()).run({
       task: `fix ${key} (attempt ${attempt})`,
+      stdin: readFileSync(input.promptFile, "utf8"),
       profile: tirionProfile(exe, args, config),
       sandbox,
       signal: input.signal,
