@@ -267,6 +267,26 @@ describe("prNewIssues and branchGate", () => {
   });
 });
 
+describe("analysisRevision", () => {
+  const SEARCH = "/api/project_analyses/search";
+
+  it("reads the revision of the newest analysis of a branch", async () => {
+    const { fetch, sonar } = setup(() => ({ body: { analyses: [{ key: "a2", revision: HEAD }] } }));
+    expect(await sonar.analysisRevision("master")).toBe(HEAD);
+    expect(fetch.paths()).toEqual([`${SEARCH}?project=${PROJECT}&branch=master&ps=1`]);
+  });
+
+  it("is undefined when there is no analysis, or it has no revision", async () => {
+    expect(await setup(() => ({ body: { analyses: [] } })).sonar.analysisRevision("master")).toBeUndefined();
+    expect(await setup(() => ({ body: { analyses: [{ key: "a1" }] } })).sonar.analysisRevision("master")).toBeUndefined();
+  });
+
+  it("fails for an HTTP error or a malformed body", async () => {
+    expect((await failure(setup(() => ({ status: 404, body: {} })).sonar.analysisRevision("nope"))).status).toBe(404);
+    expect((await failure(setup(() => ({ body: {} })).sonar.analysisRevision("master"))).kind).toBe("json");
+  });
+});
+
 describe("measures and ruleName", () => {
   it("reads numeric values, with or without a branch, and skips a metric without one", async () => {
     const body = { component: { measures: [{ metric: "sqale_index", value: "1234" }, { metric: "coverage", value: "81.5" }, { metric: "code_smells" }, { metric: "x", value: "n/a" }] } };

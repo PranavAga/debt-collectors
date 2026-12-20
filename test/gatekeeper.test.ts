@@ -168,7 +168,9 @@ describe("localChecks: scope (amendment 13)", () => {
 
 describe("localChecks: size (amendment 17)", () => {
   it("allows 19 added lines and refuses 20", async () => {
-    expect((await setup({ numstat: `19\t3\t${FILE}\n` }).check()).verdict).toBe("pass");
+    const passed = await setup({ numstat: `19\t3\t${FILE}\n` }).check();
+    expect(passed.verdict).toBe("pass");
+    expect(passed.addedLines).toBe(19);
     const cert = await setup({ numstat: `20\t0\t${FILE}\n` }).check();
     expect(failedAt(cert)).toBe("size");
     expect(errorLines(cert)).toEqual(["20 added lines; at most 19 are allowed"]);

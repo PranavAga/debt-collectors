@@ -287,6 +287,16 @@ function addMissingColumns(db: DatabaseSync): void {
   if (!columns.includes("closure")) db.exec("ALTER TABLE jobs ADD COLUMN closure TEXT");
 }
 
+/** Every job in an existing store, opened read-only (the Morning Report): nothing is created or changed. Throws when the file cannot be opened. */
+export function readJobsReadOnly(path: string): Job[] {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return db.prepare("SELECT * FROM jobs ORDER BY number").all().map(rowToJob);
+  } finally {
+    db.close();
+  }
+}
+
 /** Opens (creating if needed) the job store on `node:sqlite`. */
 export function openJobStore(path: string, now: () => number = Date.now): JobStore {
   mkdirSync(dirname(path), { recursive: true });

@@ -392,6 +392,51 @@ describe("startCrew", () => {
     expect(readNight(s).date).toBe("2026-12-20");
   });
 
+  it("reads the measures at the start of a new night, keeps them in night.json and logs them", async () => {
+    const s = setup({ once: true });
+    const measures = { sqale_index: 600, code_smells: 40, coverage: 81.5 };
+    await startCrew({ ...s.deps, measures: async () => measures });
+    expect(events(s).map((e) => e.step)).toEqual(["start", "measures", "stop"]);
+    expect(events(s)[1]?.data).toEqual({ measures });
+    expect(JSON.parse(readFileSync(join(s.config.nightDir, "night.json"), "utf8"))).toMatchObject({ measuresBefore: measures });
+  });
+
+  it("does not read the measures again when it resumes the night, and keeps the first ones", async () => {
+    const s = setup({ once: true });
+    await startCrew({
+      ...s.deps,
+      measures: async () => ({ sqale_index: 600 }),
+      tick: async () => {
+        throw new Error("crash one");
+      },
+    });
+    let asked = 0;
+    await startCrew({
+      ...s.deps,
+      measures: async () => {
+        asked += 1;
+        return { sqale_index: 1 };
+      },
+    });
+    expect(asked).toBe(0);
+    expect(count(s, "measures")).toBe(1);
+    expect(JSON.parse(readFileSync(join(s.config.nightDir, "night.json"), "utf8"))).toMatchObject({ measuresBefore: { sqale_index: 600 } });
+  });
+
+  it("logs and ignores a SonarQube failure while taking the measures: the night goes on", async () => {
+    const s = setup({ once: true });
+    const result = await startCrew({
+      ...s.deps,
+      measures: async () => {
+        throw new Error("sonar is down");
+      },
+    });
+    expect(result).toMatchObject({ exitCode: 0, reason: "once" });
+    const [entry] = events(s).filter((e) => e.step === "measures");
+    expect(entry?.msg).toBe("could not read the measures before the night: sonar is down");
+    expect(readNight(s)).not.toHaveProperty("measuresBefore");
+  });
+
   it("starts a new night after a clean stop", async () => {
     const s = setup({ once: true });
     await startCrew(s.deps);

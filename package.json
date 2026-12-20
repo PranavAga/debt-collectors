@@ -9,6 +9,7 @@
   },
   "scripts": {
     "night": "node src/main.ts",
+    "report": "node src/report-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage --passWithNoTests"
   },

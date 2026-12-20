@@ -17,7 +17,12 @@ export type Night = {
   lastGreenSha?: string;
   /** The master runs the watch has handled (newest last), so a restart does not count one twice. */
   handledRuns?: number[];
+  /** The base branch's measures when the night began (best effort; the Morning Report's "before"). */
+  measuresBefore?: Measures;
 };
+
+/** SonarQube measures by metric key; a metric SonarQube had no value for is absent. */
+export type Measures = Readonly<Record<string, number>>;
 
 const MAX_HANDLED_RUNS = 50;
 
@@ -84,6 +89,15 @@ export function recordWatch(nightDir: string, patch: WatchPatch): Night {
     ...(patch.lastGreenSha === undefined ? {} : { lastGreenSha: patch.lastGreenSha }),
     ...(handled === undefined ? {} : { handledRuns: handled }),
   };
+  writeNight(nightDir, next);
+  return next;
+}
+
+/** Stores the measures taken when the night began. */
+export function recordMeasuresBefore(nightDir: string, measures: Measures): Night {
+  const night = readNight(nightDir);
+  if (night === undefined) throw new Error("no night to record measures in");
+  const next: Night = { ...night, measuresBefore: measures };
   writeNight(nightDir, next);
   return next;
 }

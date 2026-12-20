@@ -132,10 +132,11 @@ beforeEach(() => {
 describe("fixWithRetry: a fresh job", () => {
   it("passes on the first try: one attempt, stored before the Fixer starts, the raw diff saved, timings reported", async () => {
     const t = rig();
-    checks.mockResolvedValue(PASS);
+    checks.mockResolvedValue({ ...PASS, addedLines: 7 });
     const { fixer, calls } = recordingFixer(t, [DONE]);
     const result = await fixWithRetry(t.job(), t.deps(fixer));
     expect(result).toEqual({ verified: true, reason: "", timings: "scope 1 ms, eslint 2 ms" });
+    expect(t.events().find((e) => e.agent === "gatekeeper")?.data).toEqual({ attempt: 1, addedLines: 7 });
     expect(calls).toEqual([{ attempt: 1, feedback: undefined, stored: { attempt: 1, state: "FIXING" }, resets: 1 }]);
     expect(t.job()).toMatchObject({ state: "FIXED", attempt: 1, timings: { scope: 1, eslint: 2 } });
     expect(readFileSync(join(t.config.nightDir, "checks", "K1-a1", "raw.diff"), "utf8")).toBe(RAW);

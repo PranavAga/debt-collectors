@@ -4,7 +4,7 @@ import type { Logger } from "./log.ts";
 import { readNight, recordWatch } from "./night.ts";
 import type { CommandRunner } from "./proc.ts";
 import { isClosed } from "./sonar.ts";
-import type { Sonar } from "./sonar.ts";
+import type { GateResult, Sonar } from "./sonar.ts";
 import type { Closure, Job, JobStore } from "./state.ts";
 
 /** How many of the base branch's newest CI runs the watch looks at. */
@@ -16,8 +16,8 @@ const RED_CONCLUSIONS: ReadonlySet<string> = new Set(["failure", "timed_out", "s
 
 export type WatchDeps = {
   config: Pick<NightConfig, "targetDir" | "baseBranch" | "repo" | "nightDir">;
-  github: Pick<GitHub, "masterRuns">;
-  sonar: Pick<Sonar, "branchGate" | "issue">;
+  github: Pick<GitHub, "masterRuns" | "prState">;
+  sonar: Pick<Sonar, "branchGate" | "analysisRevision" | "issue">;
   store: JobStore;
   logger: Logger;
   run: CommandRunner;
@@ -45,6 +45,46 @@ function runUrl(deps: WatchDeps, run: MasterRun): string {
 
 function mergedJobs(deps: WatchDeps): Job[] {
   return deps.store.list({ states: ["MERGED"] });
+}
+
+// ---- merges without a SHA ---------------------------------------------------------------------
+
+/** The merges already reported as having no SHA on GitHub, so each is an incident once per process. */
+const reportedNoSha = new WeakMap<JobStore, Set<string>>();
+
+function reportOnce(deps: WatchDeps, job: Job, msg: string): void {
+  const seen = reportedNoSha.get(deps.store) ?? new Set<string>();
+  reportedNoSha.set(deps.store, seen);
+  if (seen.has(job.key)) return;
+  seen.add(job.key);
+  deps.logger.event("master", job.key, "incident", msg, { prNumber: job.prNumber });
+}
+
+async function githubMergeSha(deps: WatchDeps, job: Job): Promise<string | undefined> {
+  if (job.prNumber === undefined) return undefined;
+  try {
+    return (await deps.github.prState(job.prNumber)).mergeSha;
+  } catch (error) {
+    deps.logger.event("master", job.key, "merge-sha", `could not read PR #${job.prNumber} from GitHub: ${describeError(error)}`);
+    return undefined;
+  }
+}
+
+/**
+ * A `MERGED` job with no `mergeSha` could never be verified. Reads the merge commit from GitHub and
+ * stores it; when GitHub has none, says so once (an incident) and leaves the job alone.
+ */
+async function fillMergeShas(deps: WatchDeps): Promise<void> {
+  for (const job of mergedJobs(deps)) {
+    if (job.mergeSha !== undefined) continue;
+    const mergeSha = await githubMergeSha(deps, job);
+    if (mergeSha === undefined) {
+      reportOnce(deps, job, `${job.key} is MERGED but has no merge SHA, and GitHub has none for PR #${job.prNumber ?? "?"}: it cannot be verified on master`);
+      continue;
+    }
+    deps.store.patch(job.key, { mergeSha });
+    deps.logger.event("master", job.key, "merge-sha", `stored merge SHA ${short(mergeSha)} from GitHub for PR #${job.prNumber ?? "?"}`, { mergeSha });
+  }
 }
 
 // ---- red -------------------------------------------------------------------------------------
@@ -134,21 +174,41 @@ async function goGreen(deps: WatchDeps, run: MasterRun): Promise<WatchOutcome> {
   return "green";
 }
 
+// ---- the gate ---------------------------------------------------------------------------------
+
+/**
+ * The base branch's gate, only when SonarQube analysed `run`'s commit: the gate of an older commit
+ * says nothing about this run. `undefined` is pending (an older analysis, none, or the endpoint
+ * failing): nothing is judged and the next tick looks again.
+ */
+async function gateOf(deps: WatchDeps, run: MasterRun): Promise<GateResult | undefined> {
+  try {
+    if ((await deps.sonar.analysisRevision(deps.config.baseBranch)) !== run.headSha) return undefined;
+  } catch (error) {
+    deps.logger.event("master", undefined, "gate", `could not tell which commit SonarQube analysed; the gate stays pending: ${describeError(error)}`);
+    return undefined;
+  }
+  return deps.sonar.branchGate(deps.config.baseBranch);
+}
+
 // ---- the watch -------------------------------------------------------------------------------
 
 /**
  * One look at the base branch (the crew's `masterWatchMs` timer, `merge` mode only). The newest finished,
  * not cancelled run is judged once: green CI and an OK gate verify every merge it covers; red CI or an
  * ERROR gate switches the crew to `label-only` at once and names the suspects. A run still going, a
- * cancelled one, and one already handled change nothing.
+ * cancelled one, one already handled, and one whose commit SonarQube has not analysed yet change
+ * nothing (the last is looked at again on the next tick).
  */
 export async function watchMaster(deps: WatchDeps): Promise<WatchOutcome> {
+  await fillMergeShas(deps);
   const run = newestSettled(await deps.github.masterRuns(RUN_LIMIT));
   if (run === undefined) return "idle";
   if (readNight(deps.config.nightDir)?.handledRuns?.includes(run.id) === true) return "idle";
   if (run.conclusion !== undefined && RED_CONCLUSIONS.has(run.conclusion)) return goRed(deps, run, `CI ${run.conclusion}`);
   if (run.conclusion !== "success") return "idle";
-  const gate = await deps.sonar.branchGate(deps.config.baseBranch);
+  const gate = await gateOf(deps, run);
+  if (gate === undefined) return "idle";
   if (gate.state === "error") {
     const failed = gate.conditions.filter((condition) => condition.status === "ERROR").map((condition) => condition.metric);
     return goRed(deps, run, `the quality gate is ERROR${failed.length === 0 ? "" : `: ${failed.join(", ")}`}`);

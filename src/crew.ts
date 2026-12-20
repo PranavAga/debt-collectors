@@ -5,8 +5,8 @@ import { openLedger } from "./ledger.ts";
 import type { Ledger } from "./ledger.ts";
 import { createLogger } from "./log.ts";
 import type { Logger } from "./log.ts";
-import { beginNight, endNight } from "./night.ts";
-import type { Night, NightStart } from "./night.ts";
+import { beginNight, endNight, recordMeasuresBefore } from "./night.ts";
+import type { Measures, Night, NightStart } from "./night.ts";
 import { reconcile } from "./reconcile.ts";
 import { acquireCrewLock, createBreaker, recordJobEnd, stopRequested } from "./safety.ts";
 import type { Breaker, CrewLock, IsAlive } from "./safety.ts";
@@ -58,6 +58,8 @@ export type CrewDeps = {
   rescan?: (ctx: CrewContext) => Promise<void>;
   /** One look at the base branch's CI and gate, on the `masterWatchMs` timer. Only in `merge` mode. */
   masterWatch?: (ctx: CrewContext) => Promise<void>;
+  /** Reads the base branch's measures once, at the start of a new night (not a resume), for the Morning Report. */
+  measures?: () => Promise<Measures>;
   /** Builds the job loop once the logger, the job store and the queue are open. Not called for `--scout-only`. */
   jobs?: (ctx: CrewContext) => Promise<JobHooks | undefined>;
 };
@@ -121,6 +123,18 @@ function logStart(deps: CrewDeps, ctx: CrewContext, start: NightStart, lock: Cre
   if (resumed) {
     const since = new Date(night.startedAt).toISOString();
     ctx.logger.event("crew", undefined, "resume", `continuing the unfinished night ${night.date} (started ${since})`);
+  }
+}
+
+/** The "before" numbers of a new night. Best effort: SonarQube trouble is logged and the night goes on. */
+async function takeMeasuresBefore(deps: CrewDeps, ctx: CrewContext, start: NightStart): Promise<void> {
+  if (start.resumed || deps.measures === undefined) return;
+  try {
+    const measures = await deps.measures();
+    recordMeasuresBefore(deps.config.nightDir, measures);
+    ctx.logger.event("crew", undefined, "measures", `measures before: ${JSON.stringify(measures)}`, { measures });
+  } catch (error) {
+    ctx.logger.event("crew", undefined, "measures", `could not read the measures before the night: ${describeError(error)}`);
   }
 }
 
@@ -259,6 +273,7 @@ async function runLocked(deps: CrewDeps, lock: CrewLock): Promise<CrewResult> {
     if (hooks?.close !== undefined) disposers.push(hooks.close);
     logStart(deps, ctx, start, lock, hooks?.journalSource);
     if (hooks?.notice !== undefined) logger.event("crew", undefined, "notice", hooks.notice);
+    await takeMeasuresBefore(deps, ctx, start);
     recoverQueue(ctx);
     const scanned = await bootScan(deps, ctx);
     const reason = await finalReason(deps, ctx, scanned, hooks);

@@ -5,6 +5,9 @@ import type { JsonObject } from "./json.ts";
 /** The slice of `fetch` the client uses. The real `fetch` fits; tests pass a fake. */
 export type FetchFn = (url: string, init: { headers: Record<string, string>; signal?: AbortSignal }) => Promise<Response>;
 
+/** The measures the Morning Report compares: technical debt in minutes, code smells, coverage in percent. */
+export const REPORT_MEASURES = ["sqale_index", "code_smells", "coverage"] as const;
+
 const PAGE_SIZE = 500;
 /** SonarQube refuses to page past this many results. */
 const MAX_RESULTS = 10_000;
@@ -83,6 +86,8 @@ export type Sonar = {
   /** Open issues of a PR's analysis; every one of them is new. */
   prNewIssues(pr: number | string): Promise<SonarIssue[]>;
   branchGate(branch: string): Promise<GateResult>;
+  /** The commit of the newest analysis of a branch, or `undefined` when SonarQube has none (or none with a revision). */
+  analysisRevision(branch: string): Promise<string | undefined>;
   /** Numeric values of the given metrics. A metric SonarQube has no value for is left out. */
   measures(keys: readonly string[], branch?: string): Promise<Record<string, number>>;
   ruleName(key: string): Promise<string>;
@@ -264,6 +269,12 @@ function analysedCommit(body: JsonObject, pr: string): string | undefined {
   return found?.sha;
 }
 
+/** The `revision` of the newest analysis (SonarQube lists them newest first). */
+function newestRevision(body: JsonObject): string | undefined {
+  const [newest] = mapRecords(body, "analyses", "response", (item, where) => ({ revision: optStr(item, "revision", where) }));
+  return newest?.revision;
+}
+
 function readMeasures(body: JsonObject): Record<string, number> {
   const component = asRecord(body["component"], "response.component");
   const result: Record<string, number> = {};
@@ -353,6 +364,18 @@ export function createSonar(options: SonarOptions): Sonar {
     );
   }
 
+  async function analysisRevision(branch: string): Promise<string | undefined> {
+    return transport.get(
+      "/api/project_analyses/search",
+      [
+        ["project", project],
+        ["branch", branch],
+        ["ps", "1"],
+      ],
+      newestRevision,
+    );
+  }
+
   async function measures(keys: readonly string[], branch?: string): Promise<Record<string, number>> {
     const params: Array<readonly [string, string]> = [
       ["component", project],
@@ -377,5 +400,5 @@ export function createSonar(options: SonarOptions): Sonar {
     return name;
   }
 
-  return { openIssues, issue, prGate, prNewIssues, branchGate, measures, ruleName };
+  return { openIssues, issue, prGate, prNewIssues, branchGate, analysisRevision, measures, ruleName };
 }

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MasterRun } from "../src/github.ts";
+import type { MasterRun, PrView } from "../src/github.ts";
 import { createLogger } from "../src/log.ts";
 import { watchMaster } from "../src/master-watch.ts";
 import type { WatchDeps } from "../src/master-watch.ts";
@@ -34,7 +34,17 @@ type World = {
   ancestors: Set<string>;
   fetchCode: number;
   gateCalls: number;
+  /** The commit SonarQube analysed last: `follow` is the newest settled run's own, `none` no analysis, an Error a failing endpoint. */
+  revision: string | Error | "follow" | "none";
+  /** What GitHub says the merge commit of a PR is (`undefined`: none, an Error: the call fails). */
+  prMergeShas: Record<number, string | undefined | Error>;
+  prCalls: number[];
 };
+
+function prView(number: number, mergeSha: string | undefined): PrView {
+  const base = { number, state: "MERGED", url: `https://github.com/o/r/pull/${number}`, headBranch: "night/x", headSha: "h", baseBranch: "master", isCrossRepository: false, labels: [] };
+  return { ...base, state: "MERGED", ...(mergeSha === undefined ? {} : { mergeSha }) };
+}
 
 function rig() {
   const root = tempDir();
@@ -43,7 +53,7 @@ function rig() {
   beginNight({ nightDir: config.nightDir, clock, maxMs: 1_000_000 });
   const store = newStore(config.nightDir, clock);
   const logger = createLogger({ dir: join(config.runsDir, "2026-12-19"), clock });
-  const world: World = { runs: [], gate: OK, issues: {}, ancestors: new Set(), fetchCode: 0, gateCalls: 0 };
+  const world: World = { runs: [], gate: OK, issues: {}, ancestors: new Set(), fetchCode: 0, gateCalls: 0, revision: "follow", prMergeShas: {}, prCalls: [] };
   const runner = createFakeRunner((line) => {
     if (line === "git fetch origin master") return { code: world.fetchCode, stderr: world.fetchCode === 0 ? "" : "fatal: unable to access" };
     const match = /^git merge-base --is-ancestor (\S+) (\S+)$/.exec(line);
@@ -56,8 +66,21 @@ function rig() {
     store,
     logger,
     run: runner,
-    github: { masterRuns: (limit: number) => Promise.resolve(world.runs.slice(0, limit)) },
+    github: {
+      masterRuns: (limit: number) => Promise.resolve(world.runs.slice(0, limit)),
+      prState: (pr: number) => {
+        world.prCalls.push(pr);
+        const sha = world.prMergeShas[pr];
+        return sha instanceof Error ? Promise.reject(sha) : Promise.resolve(prView(pr, sha));
+      },
+    },
     sonar: {
+      analysisRevision: () => {
+        if (world.revision instanceof Error) return Promise.reject(world.revision);
+        if (world.revision === "none") return Promise.resolve(undefined);
+        const settled = world.runs.find((r) => r.status === "completed" && r.conclusion !== "cancelled");
+        return Promise.resolve(world.revision === "follow" ? settled?.headSha : world.revision);
+      },
       branchGate: () => {
         world.gateCalls += 1;
         return Promise.resolve(world.gate);
@@ -68,10 +91,10 @@ function rig() {
       },
     },
   };
-  const merged = (key: string, mergeSha: string | undefined, pr = 1) => {
+  const merged = (key: string, mergeSha: string | undefined, pr: number | null = 1) => {
     store.upsert({ key, rule: "typescript:S7773", file: `src/${key}.ts`, line: 1, message: "m" });
     for (const state of PATH) {
-      store.setState(key, state, state === "PR_OPEN" ? { prNumber: pr } : state === "MERGED" && mergeSha !== undefined ? { mergeSha } : {});
+      store.setState(key, state, state === "PR_OPEN" && pr !== null ? { prNumber: pr } : state === "MERGED" && mergeSha !== undefined ? { mergeSha } : {});
     }
   };
   const events = (): Array<{ agent: string; job: string; step: string; msg: string; data?: Record<string, unknown> }> => {
@@ -303,5 +326,118 @@ describe("watchMaster: a red master", () => {
     t.world.runs = [run(2, "h2", "success"), run(1, "h1", "failure")];
     expect(await watchMaster(t.deps)).toBe("green");
     expect(effectiveMode(t.config)).toBe("label-only");
+  });
+});
+
+describe("watchMaster: the gate counts only for the commit SonarQube analysed", () => {
+  function green(t: ReturnType<typeof rig>): void {
+    t.merged("A", "mergeA0001");
+    t.world.runs = [run(100, "head1", "success")];
+    t.world.ancestors = new Set(["mergeA0001>head1"]);
+    t.world.issues = { A: issue("A", "CLOSED") };
+  }
+
+  it("is pending while the analysis is of an older commit: nothing is judged, and the next tick looks again", async () => {
+    const t = rig();
+    green(t);
+    t.world.gate = ERROR; // the previous commit's gate must not turn this run red
+    t.world.revision = "older0001";
+    expect(await watchMaster(t.deps)).toBe("idle");
+    expect(t.world.gateCalls).toBe(0);
+    expect(t.night()?.handledRuns).toBeUndefined();
+    expect(t.store.get("A")?.verifiedOnMaster).toBeUndefined();
+    expect(effectiveMode(t.config)).toBe("merge");
+    t.world.revision = "head1";
+    t.world.gate = OK;
+    expect(await watchMaster(t.deps)).toBe("green");
+    expect(t.store.get("A")).toMatchObject({ verifiedOnMaster: true, closure: "closed" });
+  });
+
+  it("uses the gate once the analysis is of the run's commit, and an ERROR gate then goes red", async () => {
+    const t = rig();
+    green(t);
+    t.world.revision = "head1";
+    t.world.gate = ERROR;
+    expect(await watchMaster(t.deps)).toBe("red");
+    expect(t.world.gateCalls).toBe(1);
+  });
+
+  it("is pending when SonarQube has no analysis yet", async () => {
+    const t = rig();
+    green(t);
+    t.world.revision = "none";
+    expect(await watchMaster(t.deps)).toBe("idle");
+    expect(t.world.gateCalls).toBe(0);
+  });
+
+  it("fails safe when the revision endpoint fails: pending, said in the log, never green or red", async () => {
+    const t = rig();
+    green(t);
+    t.world.revision = new Error("sonar is down");
+    expect(await watchMaster(t.deps)).toBe("idle");
+    expect(t.world.gateCalls).toBe(0);
+    expect(t.night()?.handledRuns).toBeUndefined();
+    expect(t.messages("gate")).toEqual(["could not tell which commit SonarQube analysed; the gate stays pending: sonar is down"]);
+  });
+
+  it("does not need the gate to call a failing CI red", async () => {
+    const t = rig();
+    t.world.runs = [run(1, "h1", "failure")];
+    t.world.revision = "older0001";
+    expect(await watchMaster(t.deps)).toBe("red");
+  });
+});
+
+describe("watchMaster: a MERGED job with no merge SHA", () => {
+  it("reads the merge commit from GitHub, stores it, and verifies the merge in the same look", async () => {
+    const t = rig();
+    t.merged("A", undefined, 31);
+    t.world.prMergeShas = { 31: "fromgithub1" };
+    t.world.runs = [run(100, "head1", "success")];
+    t.world.ancestors = new Set(["fromgithub1>head1"]);
+    t.world.issues = { A: issue("A", "CLOSED") };
+    expect(await watchMaster(t.deps)).toBe("green");
+    expect(t.store.get("A")).toMatchObject({ mergeSha: "fromgithub1", verifiedOnMaster: true, closure: "closed" });
+    expect(t.messages("merge-sha")).toEqual(["stored merge SHA fromgithub from GitHub for PR #31"]);
+    expect(t.messages("incident")).toEqual([]);
+  });
+
+  it("does not ask GitHub about a job that already has its SHA", async () => {
+    const t = rig();
+    t.merged("A", "mergeA0001", 31);
+    await watchMaster(t.deps);
+    expect(t.world.prCalls).toEqual([]);
+  });
+
+  it("logs one incident when GitHub has none either, and leaves the job alone", async () => {
+    const t = rig();
+    t.merged("A", undefined, 32);
+    await watchMaster(t.deps);
+    await watchMaster(t.deps);
+    expect(t.store.get("A")?.mergeSha).toBeUndefined();
+    expect(t.store.get("A")?.state).toBe("MERGED");
+    expect(t.messages("incident")).toEqual(["A is MERGED but has no merge SHA, and GitHub has none for PR #32: it cannot be verified on master"]);
+    expect(t.world.prCalls).toEqual([32, 32]); // asked again each look: GitHub may know later
+    t.world.prMergeShas = { 32: "late0000001" };
+    await watchMaster(t.deps);
+    expect(t.store.get("A")?.mergeSha).toBe("late0000001");
+  });
+
+  it("logs when GitHub cannot be asked, and carries on", async () => {
+    const t = rig();
+    t.merged("A", undefined, 33);
+    t.world.prMergeShas = { 33: new Error("gh is down") };
+    await watchMaster(t.deps);
+    expect(t.messages("merge-sha")).toEqual(["could not read PR #33 from GitHub: gh is down"]);
+    expect(t.store.get("A")?.mergeSha).toBeUndefined();
+  });
+
+  it("reports a MERGED job with no PR number once, without asking GitHub", async () => {
+    const t = rig();
+    t.merged("A", undefined, null);
+    await watchMaster(t.deps);
+    await watchMaster(t.deps);
+    expect(t.world.prCalls).toEqual([]);
+    expect(t.messages("incident")).toEqual(["A is MERGED but has no merge SHA, and GitHub has none for PR #?: it cannot be verified on master"]);
   });
 });

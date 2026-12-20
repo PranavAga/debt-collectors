@@ -32,7 +32,7 @@ import { selfStartedAt, systemIsAlive } from "./process-probe.ts";
 import { CrewLockedError } from "./safety.ts";
 import type { IsAlive } from "./safety.ts";
 import { createScout, loadTriagePrompt } from "./scout.ts";
-import { createSonar } from "./sonar.ts";
+import { REPORT_MEASURES, createSonar } from "./sonar.ts";
 import type { FetchFn, Sonar } from "./sonar.ts";
 
 export type MainEnv = {
@@ -161,6 +161,7 @@ export async function runMain(argv: readonly string[], env: MainEnv): Promise<nu
       config,
       clock,
       rescan: scoutHook(config, env, clock),
+      measures: () => buildSonar(config, env, clock).measures(REPORT_MEASURES, config.baseBranch),
       ...(config.mode === "merge" ? { masterWatch: masterHook(config, env, clock) } : {}),
       jobs: (ctx) => jobHooks(config, env, clock, ctx),
       pid: identity.pid,

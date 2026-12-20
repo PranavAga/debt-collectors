@@ -298,7 +298,10 @@ async function certify(round: Round): Promise<CertifyResult> {
   mergeCertificate(deps, job, cert);
   round.timings = describeTimings(cert);
   if (cert.verdict === "pass") {
-    deps.logger.event("gatekeeper", key, "check", `attempt ${attempt}: every check passed after ${round.timings}`, { attempt });
+    deps.logger.event("gatekeeper", key, "check", `attempt ${attempt}: every check passed after ${round.timings}`, {
+      attempt,
+      ...(cert.addedLines === undefined ? {} : { addedLines: cert.addedLines }),
+    });
     round.lastPassed = true;
     return { verdict: "pass", evidence: "every local check passed", certificateKind: "execute" };
   }

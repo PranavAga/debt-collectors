@@ -35,6 +35,7 @@ export function sonarFetch(data: SonarData = {}): FakeFetch {
   return createFakeFetch((url) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname === "/api/rules/show") return data.ruleNameReply ?? { body: { rule: { name: `Name of ${searchParams.get("key")}` } } };
+    if (pathname === "/api/measures/component") return { body: { component: { measures: [{ metric: "sqale_index", value: "600" }, { metric: "code_smells", value: "40" }, { metric: "coverage", value: "81.5" }] } } };
     if (pathname !== "/api/issues/search") return undefined;
     const refused = (searchParams.get("rules") ?? "").includes("S9383");
     return pageOf((refused ? data.refused : data.fixable) ?? []);

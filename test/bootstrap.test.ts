@@ -41,6 +41,9 @@ describe("runMain", () => {
     expect(log).toContain(" · crew · - · start · ");
     expect(log).toContain(" · crew · - · stop · ");
     expect(existsSync(join(cwd, "runs", "2026-12-19", "run.jsonl"))).toBe(true);
+    expect(log).toContain(" · crew · - · measures · ");
+    const night = JSON.parse(readFileSync(join(cwd, ".night", "night.json"), "utf8")) as { measuresBefore?: unknown };
+    expect(night.measuresBefore).toEqual({ sqale_index: 600, code_smells: 40, coverage: 81.5 });
   });
 
   it("wires the stub Fixer's job loop: the journal, the checkpoints and the tool journal source on the start line", async () => {

@@ -32,6 +32,8 @@ export type Certificate = {
   flakySuites: string[];
   /** Milliseconds per check that ran. */
   timings: Record<string, number>;
+  /** Lines the fix adds to the target file, as the size check counted them. */
+  addedLines?: number;
 };
 
 export type LocalChecksInput = {
@@ -47,7 +49,7 @@ export type LocalChecksInput = {
   config: Pick<NightConfig, "maxAddedLines" | "allowlist">;
 };
 
-type Verdict = { ok: boolean; lines: string[]; flaky?: string[] };
+type Verdict = { ok: boolean; lines: string[]; flaky?: string[]; addedLines?: number };
 
 function pass(flaky?: string[]): Verdict {
   return { ok: true, lines: [], ...(flaky === undefined ? {} : { flaky }) };
@@ -157,7 +159,7 @@ async function scopeCheck({ input }: Ctx): Promise<Verdict> {
 async function sizeCheck({ input }: Ctx): Promise<Verdict> {
   const added = await addedLineCount(input.run, input.wt, { baseSha: input.baseSha, file: input.job.file });
   const max = input.config.maxAddedLines;
-  return added <= max ? pass() : fail(`${added} added lines; at most ${max} are allowed`);
+  return added <= max ? { ...pass(), addedLines: added } : fail(`${added} added lines; at most ${max} are allowed`);
 }
 
 /** The blob hashes on `index …` lines differ between the Fixer's diff and the committed one. */
@@ -282,7 +284,7 @@ const CHECKS: ReadonlyArray<readonly [CheckName, (ctx: Ctx) => Promise<Verdict>]
   ["line", lineCheck],
 ];
 
-async function runCheck(name: CheckName, check: (ctx: Ctx) => Promise<Verdict>, ctx: Ctx): Promise<CheckEvidence & { flaky: string[] }> {
+async function runCheck(name: CheckName, check: (ctx: Ctx) => Promise<Verdict>, ctx: Ctx): Promise<CheckEvidence & { flaky: string[]; addedLines?: number }> {
   const started = performance.now();
   let verdict: Verdict;
   try {
@@ -291,7 +293,7 @@ async function runCheck(name: CheckName, check: (ctx: Ctx) => Promise<Verdict>, 
     verdict = fail(`${name} could not run: ${describeError(error)}`);
   }
   const ms = Math.round(performance.now() - started);
-  return { check: name, ok: verdict.ok, ms, lines: verdict.lines, flaky: verdict.flaky ?? [] };
+  return { check: name, ok: verdict.ok, ms, lines: verdict.lines, flaky: verdict.flaky ?? [], ...(verdict.addedLines === undefined ? {} : { addedLines: verdict.addedLines }) };
 }
 
 /** One rule report per run, shared by the count check and the target-line check. */
@@ -318,14 +320,16 @@ export async function localChecks(input: LocalChecksInput): Promise<Certificate>
   const evidence: CheckEvidence[] = [];
   const timings: Record<string, number> = {};
   let flakySuites: string[] = [];
+  let addedLines: number | undefined;
   for (const [name, check] of CHECKS) {
-    const { flaky, ...entry } = await runCheck(name, check, ctx);
+    const { flaky, addedLines: counted, ...entry } = await runCheck(name, check, ctx);
     evidence.push(entry);
     timings[name] = entry.ms;
     flakySuites = [...flakySuites, ...flaky];
+    addedLines ??= counted;
     if (!entry.ok) return { verdict: "fail", failedCheck: name, evidence, flakySuites, timings };
   }
-  return { verdict: "pass", evidence, flakySuites, timings };
+  return { verdict: "pass", evidence, flakySuites, timings, ...(addedLines === undefined ? {} : { addedLines }) };
 }
 
 /** The failing check's useful lines (eslint messages, tsc errors, jest failures), at most 40: the retry prompt's feedback. */
