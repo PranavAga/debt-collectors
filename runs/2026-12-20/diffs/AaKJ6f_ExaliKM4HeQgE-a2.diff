@@ -1,0 +1,17 @@
+diff --git a/src/main/steps/c100-rebuild/applicant/add-applicants/postController.ts b/src/main/steps/c100-rebuild/applicant/add-applicants/postController.ts
+index 05ce916db..b583c5408 100644
+--- a/src/main/steps/c100-rebuild/applicant/add-applicants/postController.ts
++++ b/src/main/steps/c100-rebuild/applicant/add-applicants/postController.ts
+@@ -221,11 +221,10 @@ export default class AddApplicantPostController extends PostController<AnyObject
+           id: req.session.userCase.appl_allApplicants[0].id!,
+         });
+         return super.redirect(req, res, redirectURI);
+-      } else {
++
+         req.session.userCase.appl_allApplicants = newApplicantStorage;
+         req.session.errors = errorMessageStorage;
+         return super.redirect(req, res, C100_APPLICANT_ADD_APPLICANTS);
+-      }
+     }
+   }
+ 

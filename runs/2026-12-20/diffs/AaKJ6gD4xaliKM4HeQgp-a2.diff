@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/applicant/task-list/index.ts b/src/main/steps/applicant/task-list/index.ts
+index 74f42edf1..8ed8e63af 100644
+--- a/src/main/steps/applicant/task-list/index.ts
++++ b/src/main/steps/applicant/task-list/index.ts
+@@ -7,8 +7,8 @@ export const getApplicant = (userCase: Partial<CaseWithId>, userId: string): Par
+   if (userCase && userCase.caseTypeOfApplication === CaseType.C100) {
+     const applicant = getApplicantPartyDetails(userCase, userId);
+     return applicant?.value;
+-  } else {
+-    return userCase?.applicantsFL401;
++  }
++  return userCase?.applicantsFL401;
+   }
+ };
+ 

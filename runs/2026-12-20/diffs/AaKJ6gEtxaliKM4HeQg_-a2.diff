@@ -1,0 +1,13 @@
+diff --git a/src/main/app/case/CosApiClient.ts b/src/main/app/case/CosApiClient.ts
+index 4d3c0fc8a..6d062cd80 100644
+--- a/src/main/app/case/CosApiClient.ts
++++ b/src/main/app/case/CosApiClient.ts
+@@ -281,7 +281,7 @@ export class CosApiClient {
+         feeType: awpFeeDetails?.feeType,
+       };
+       const response = await this.client.post(
+-        config.get('services.cos.url') + `/citizen/${caseId}/save-citizen-awp-application`,
++        config.get(`services.cos.url)/citizen/${caseId}/save-citizen-awp-application`,
+         data
+       );
+       return response.data;

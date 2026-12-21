@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/common/confirm-contact-details/checkanswers/ConfirmContactDetailsGetController.ts b/src/main/steps/common/confirm-contact-details/checkanswers/ConfirmContactDetailsGetController.ts
+index f7f5292ea..e59661ba7 100644
+--- a/src/main/steps/common/confirm-contact-details/checkanswers/ConfirmContactDetailsGetController.ts
++++ b/src/main/steps/common/confirm-contact-details/checkanswers/ConfirmContactDetailsGetController.ts
+@@ -105,9 +105,7 @@ export const getConfidentialData = (req: AppRequest<Partial<Case>>): void => {
+ const prepareHtml = (req: AppRequest<Partial<Case>>, key: string, value: string, language: string) => {
+   if (req.session.userCase?.contactDetailsPrivate?.includes(key)) {
+     req.session.userCase[`${value}`] = req.session.userCase[`${value}`]?.concat(
+-      '<br/><span class="govuk-hint govuk-!-margin-top-1">' +
+-        (language === SessionLanguage.WELSH ? CONFIDENTIAL_DETAILS.PRIVATE_CY : CONFIDENTIAL_DETAILS.PRIVATE) +
+-        '</span>'
++            `<br/><span class="govuk-hint govuk-!-margin-top-1">${(language === SessionLanguage.WELSH ? CONFIDENTIAL_DETAILS.PRIVATE_CY : CONFIDENTIAL_DETAILS.PRIVATE)}</span>`
+     );
+   } else {
+     req.session.userCase[`${value}`] = req.session.userCase[`${value}`]?.concat(

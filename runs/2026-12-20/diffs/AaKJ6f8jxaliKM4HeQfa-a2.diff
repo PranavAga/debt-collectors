@@ -1,0 +1,21 @@
+diff --git a/src/main/steps/common/summary/utils.ts b/src/main/steps/common/summary/utils.ts
+index 9b0d0513e..63473eba4 100644
+--- a/src/main/steps/common/summary/utils.ts
++++ b/src/main/steps/common/summary/utils.ts
+@@ -161,12 +161,11 @@ export const getSelectedPrivateDetails = (userCase: Partial<CaseWithId>, languag
+   const contact_private_list = userCase['contactDetailsPrivate'];
+   const contact_private_list_cy = ['Cyfeiriad', 'Rhif ffôn', 'E-bost'];
+   for (const key in contact_private_list) {
+-    tempDetails =
+-      tempDetails +
+-      '<li>' +
+-      (language === 'cy'
++    tempDetails = `${tempDetails}<li>${
++      language === 'cy'
+         ? contact_private_list_cy[key].charAt(0).toUpperCase() + contact_private_list_cy[key].slice(1) + '</li>'
+-        : contact_private_list[key].charAt(0).toUpperCase() + contact_private_list[key].slice(1) + '</li>');
++        : contact_private_list[key].charAt(0).toUpperCase() + contact_private_list[key].slice(1) + '</li>'
++    }`;
+   }
+   tempDetails = tempDetails + '</ul>';
+   return tempDetails;

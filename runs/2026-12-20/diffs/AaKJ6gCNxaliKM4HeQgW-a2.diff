@@ -1,0 +1,17 @@
+diff --git a/src/main/steps/tasklistresponse/proceedings/mainUtils.ts b/src/main/steps/tasklistresponse/proceedings/mainUtils.ts
+index 46e892e78..54524aa52 100644
+--- a/src/main/steps/tasklistresponse/proceedings/mainUtils.ts
++++ b/src/main/steps/tasklistresponse/proceedings/mainUtils.ts
+@@ -16,11 +16,7 @@ export const PastAndCurrentProceedings = (
+   language?: string 
+ ): SummaryList | undefined => {
+   const courtOrderDetails =
+-    '<ul>' +
+-    userCase['courtProceedingsOrders']?.map(
+-      order => '<li class="govuk-!-padding-bottom-2">' + keys[`${order}Label`] + '</li>'
+-    ) +
+-    '</ul>';
++    '<ul>${userCase['courtProceedingsOrders']?.map(order => `<li class="govuk-!-padding-bottom-2">${keys[`${order}Label}]</li>`)}<`
+   let SummaryData = proceedingSummaryData(keys, language??'en', userCase, courtOrderDetails,true);
+   if(userCase.proceedingsStart === 'No' && userCase.proceedingsStartOrder === 'No'){
+     SummaryData = [

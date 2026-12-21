@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/c100-rebuild/check-your-answers/helpers/courtOrderHelper.ts b/src/main/steps/c100-rebuild/check-your-answers/helpers/courtOrderHelper.ts
+index 24e118eb9..95b797666 100644
+--- a/src/main/steps/c100-rebuild/check-your-answers/helpers/courtOrderHelper.ts
++++ b/src/main/steps/c100-rebuild/check-your-answers/helpers/courtOrderHelper.ts
+@@ -47,9 +47,8 @@ export const courtTypeOfOrder = (userCase, keys, sessionKey, language) => {
+             `too_${courtConsideration}SubField`,
+             populateError(userCase[`too_${courtConsideration}SubField`], keys[courtConsideration], language)
+           );
+-        } else {
+-          return HTML.LIST_ITEM + keys[courtConsideration] + HTML.LIST_ITEM_END;
+         }
++        return HTML.LIST_ITEM + keys[courtConsideration] + HTML.LIST_ITEM_END;
+       });
+     return (HTML.UNORDER_LIST + mappedVals + HTML.UNORDER_LIST_END).split(',').join('');
+   } else {

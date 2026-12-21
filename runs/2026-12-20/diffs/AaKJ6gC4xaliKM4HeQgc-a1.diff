@@ -1,0 +1,13 @@
+diff --git a/src/main/steps/tasklistresponse/summary/handler.ts b/src/main/steps/tasklistresponse/summary/handler.ts
+index 5d4163e63..90d2d01e0 100644
+--- a/src/main/steps/tasklistresponse/summary/handler.ts
++++ b/src/main/steps/tasklistresponse/summary/handler.ts
+@@ -149,7 +149,7 @@ function mapAddressText(userCase: Partial<CaseWithId>) {
+   if (!userCase.citizenUserAddress1 && !userCase.citizenUserAddressTown && !userCase.citizenUserAddressPostcode) {
+     userCase.citizenUserAddressText = '';
+   } else {
+-    userCase.citizenUserAddressText = userCase.citizenUserAddress1 + ' ';
++    userCase.citizenUserAddressText = `${userCase.citizenUserAddress1} `;
+     if (userCase.citizenUserAddress2) {
+       userCase.citizenUserAddressText = userCase.citizenUserAddressText + userCase.citizenUserAddress2 + ' ';
+     }

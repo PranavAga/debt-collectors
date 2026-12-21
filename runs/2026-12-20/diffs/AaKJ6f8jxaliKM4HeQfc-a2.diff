@@ -1,0 +1,18 @@
+diff --git a/src/main/steps/common/summary/utils.ts b/src/main/steps/common/summary/utils.ts
+index 9b0d0513e..32ede5c4d 100644
+--- a/src/main/steps/common/summary/utils.ts
++++ b/src/main/steps/common/summary/utils.ts
+@@ -163,10 +163,10 @@ export const getSelectedPrivateDetails = (userCase: Partial<CaseWithId>, languag
+   for (const key in contact_private_list) {
+     tempDetails =
+       tempDetails +
+-      '<li>' +
++      `<li>` +
+       (language === 'cy'
+-        ? contact_private_list_cy[key].charAt(0).toUpperCase() + contact_private_list_cy[key].slice(1) + '</li>'
+-        : contact_private_list[key].charAt(0).toUpperCase() + contact_private_list[key].slice(1) + '</li>');
++        ? contact_private_list_cy[key].charAt(0).toUpperCase() + contact_private_list_cy[key].slice(1) + `</li>`
++        : contact_private_list[key].charAt(0).toUpperCase() + contact_private_list[key].slice(1) + `</li>`);
+   }
+   tempDetails = tempDetails + '</ul>';
+   return tempDetails;
