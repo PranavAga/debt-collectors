@@ -8,12 +8,12 @@ import type { Logger } from "./log.ts";
 import { beginNight, endNight, recordMeasuresBefore } from "./night.ts";
 import type { Measures, Night, NightStart } from "./night.ts";
 import { reconcile } from "./reconcile.ts";
-import { acquireCrewLock, createBreaker, recordJobEnd, stopRequested } from "./safety.ts";
+import { acquireCrewLock, createBreaker, recordJobEnd, stopRequested, timeIsUp } from "./safety.ts";
 import type { Breaker, CrewLock, IsAlive } from "./safety.ts";
 import { openJobStore } from "./state.ts";
 import type { JobState, JobStore } from "./state.ts";
 
-export type StopReason = "once" | "scout-only" | "scan-failed" | "stop-file" | "signal" | "crash";
+export type StopReason = "once" | "scout-only" | "scan-failed" | "stop-file" | "time-limit" | "signal" | "crash";
 export type CrewResult = { exitCode: 0 | 1; reason: StopReason; night: Night };
 
 /** What the loop hands to its hooks. */
@@ -26,6 +26,8 @@ export type CrewContext = {
   readonly breaker: Breaker;
   /** Aborts on Ctrl+C or SIGTERM. It reaches the job loop, so a running Fixer can stop at once (amendment 12). */
   readonly signal: AbortSignal;
+  /** When this start's `maxRunMs` runs out (epoch ms): from then on it acts as a STOP file. Unset: no limit. */
+  readonly deadline?: number;
   /** Reports how a job ended, for the circuit breaker; logs a trip. */
   jobEnded(key: string, state: JobState): void;
 };
@@ -84,6 +86,7 @@ function openContext(deps: CrewDeps, logger: Logger, signal: AbortSignal, dispos
     ledger.close();
   });
   const breaker = createBreaker({ ...config.breaker, clock });
+  const deadline = config.maxRunMs === undefined ? undefined : clock.now() + config.maxRunMs;
   return {
     config,
     clock,
@@ -92,6 +95,7 @@ function openContext(deps: CrewDeps, logger: Logger, signal: AbortSignal, dispos
     ledger,
     breaker,
     signal,
+    ...(deadline === undefined ? {} : { deadline }),
     jobEnded(key, state) {
       if (!recordJobEnd(breaker, state)) return;
       const until = new Date(breaker.pausedUntil() ?? clock.now()).toISOString();
@@ -123,6 +127,11 @@ function logStart(deps: CrewDeps, ctx: CrewContext, start: NightStart, lock: Cre
   if (resumed) {
     const since = new Date(night.startedAt).toISOString();
     ctx.logger.event("crew", undefined, "resume", `continuing the unfinished night ${night.date} (started ${since})`);
+  }
+  if (ctx.deadline !== undefined && config.maxRunMs !== undefined) {
+    const hours = Math.round((config.maxRunMs / 3_600_000) * 1000) / 1000;
+    const at = new Date(ctx.deadline).toISOString();
+    ctx.logger.event("crew", undefined, "time-limit", `stops by itself at ${at} (${hours} h after this start); the jobs in flight finish first`, { deadline: at, maxRunMs: config.maxRunMs });
   }
 }
 
@@ -191,9 +200,10 @@ async function bootScan(deps: CrewDeps, ctx: CrewContext): Promise<boolean> {
   }
 }
 
-function stopReason(config: NightConfig, signal: AbortSignal): StopReason | undefined {
-  if (signal.aborted) return "signal";
-  return stopRequested(config.nightDir) ? "stop-file" : undefined;
+function stopReason(ctx: CrewContext): StopReason | undefined {
+  if (ctx.signal.aborted) return "signal";
+  if (stopRequested(ctx.config.nightDir)) return "stop-file";
+  return timeIsUp(ctx.deadline, ctx.clock.now()) ? "time-limit" : undefined;
 }
 
 type Tick = ((ctx: CrewContext) => Promise<void>) | undefined;
@@ -204,7 +214,8 @@ async function runLoop(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<St
   const { signal } = ctx;
   let paused = false;
   for (;;) {
-    const stop = stopReason(config, signal);
+    const stop = stopReason(ctx);
+    if (stop === "time-limit") ctx.logger.event("crew", undefined, "time-limit", "time limit reached: no new jobs; the jobs in flight finish");
     if (stop !== undefined) return stop;
     const until = ctx.breaker.pausedUntil();
     if (until !== undefined) {
@@ -217,7 +228,7 @@ async function runLoop(deps: CrewDeps, ctx: CrewContext, tick: Tick): Promise<St
     await tick?.(ctx);
     if (config.once) return "once";
     // A STOP that arrived during the step parks the crew now, not after the next sleep.
-    if (stopReason(config, signal) === undefined) await clock.sleep(config.pollMs, signal);
+    if (stopReason(ctx) === undefined) await clock.sleep(config.pollMs, signal);
   }
 }
 

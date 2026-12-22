@@ -150,16 +150,16 @@ describe("startCrew", () => {
     await done;
   });
 
-  it("fires the rescan timer every 30 minutes and calls the rescan hook", async () => {
+  it("fires the rescan timer every `rescanMs` and calls the rescan hook", async () => {
     const s = setup();
     let rescans = 0;
     const done = startCrew({ ...s.deps, rescan: async () => void (rescans += 1) });
     await boot(s);
     expect(rescans).toBe(1);
-    await s.clock.advance(29 * MIN);
+    await s.clock.advance(s.config.rescanMs - MIN);
     expect(rescans).toBe(1);
     await s.clock.advance(MIN);
-    await s.clock.advance(30 * MIN);
+    await s.clock.advance(s.config.rescanMs);
     expect(rescans).toBe(3);
     expect(count(s, "rescan")).toBe(2);
     s.abort.abort();
@@ -217,7 +217,7 @@ describe("startCrew", () => {
       },
     });
     await boot(s);
-    await s.clock.advance(30 * MIN);
+    await s.clock.advance(s.config.rescanMs);
     expect(events(s).find((e) => e.step === "rescan" && e.msg.startsWith("failed"))?.msg).toBe("failed: sonar is down");
     s.abort.abort();
     expect(await done).toMatchObject({ exitCode: 0 });
@@ -225,7 +225,7 @@ describe("startCrew", () => {
     const quiet = setup();
     const quietDone = startCrew(quiet.deps);
     await boot(quiet);
-    await quiet.clock.advance(30 * MIN);
+    await quiet.clock.advance(s.config.rescanMs);
     expect(count(quiet, "rescan")).toBe(1);
     quiet.abort.abort();
     await quietDone;
@@ -1082,6 +1082,62 @@ describe("the pipelined job loop", () => {
     expect(after.items("done").map((i) => i.key).sort((a, b) => a.localeCompare(b))).toEqual(["K1", "K2"]);
     expect(after.items("queued").map((i) => i.key)).toEqual(["K3"]);
     expect(calls).toEqual(["K1", "K2"]);
+  });
+
+  it("--max-hours: the time limit parks the loop like STOP, logs the limit and ends the night", async () => {
+    const s = setup({ maxRunMs: 2 * HOUR });
+    let ticks = 0;
+    const done = startCrew({ ...s.deps, tick: async () => void (ticks += 1) });
+    await boot(s);
+    const deadline = new Date(s.clock.now() + 2 * HOUR).toISOString();
+    await s.clock.advance(2 * HOUR - 5000);
+    const before = ticks;
+    expect(count(s, "stop")).toBe(0);
+    await s.clock.advance(5000);
+    expect(await done).toMatchObject({ exitCode: 0, reason: "time-limit" });
+    expect(ticks).toBe(before);
+    expect(events(s).filter((e) => e.step === "time-limit").map((e) => e.msg)).toEqual([
+      `stops by itself at ${deadline} (2 h after this start); the jobs in flight finish first`,
+      "time limit reached: no new jobs; the jobs in flight finish",
+    ]);
+    expect(lines(s).at(-1)).toContain("crew stopped (time-limit)");
+    expect(readNight(s).endedAt).toBeDefined();
+    expect(s.clock.pending()).toBe(0);
+  });
+
+  it("--max-hours: no limit is logged without it", async () => {
+    const s = setup({ once: true });
+    await startCrew(s.deps);
+    expect(count(s, "time-limit")).toBe(0);
+  });
+
+  it("--max-hours with two jobs in flight lets both finish, leases nothing more, then parks", async () => {
+    const s = setup({ maxRunMs: HOUR });
+    const gates = new Map<string, ReturnType<typeof gate>>([["K1", gate()], ["K2", gate()]]);
+    let calls: string[] = [];
+    const done = loopCrew(s, (ctx) => {
+      seed(ctx, "K1");
+      seed(ctx, "K2");
+      seed(ctx, "K3");
+      const fake = fakeRunner(async (job) => {
+        await gates.get(job.key)?.opened;
+        walk(ctx, job.key, "LOCAL_DONE");
+        return output("succeeded");
+      });
+      calls = fake.calls;
+      return fake;
+    });
+    await pause();
+    expect(calls).toEqual(["K1", "K2"]);
+    await s.clock.advance(HOUR); // the limit passes: the loop parks, but waits for the jobs in flight
+    gates.get("K1")?.open();
+    await pause();
+    expect(calls).toEqual(["K1", "K2"]); // K1's free slot is not refilled
+    gates.get("K2")?.open();
+    expect(await done).toMatchObject({ reason: "time-limit" });
+    const after = newLedger(s.config.nightDir, s.clock);
+    expect(after.items("done").map((i) => i.key).sort((a, b) => a.localeCompare(b))).toEqual(["K1", "K2"]);
+    expect(after.items("queued").map((i) => i.key)).toEqual(["K3"]);
   });
 
   it("Ctrl+C with two jobs in flight interrupts both and keeps their leases for the next start", async () => {

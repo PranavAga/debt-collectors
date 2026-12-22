@@ -310,6 +310,19 @@ describe("parseArgs", () => {
     expect(errorsOf(() => parseArgs(["--max-prs", "two", "--max-prs"]))).toEqual(["--max-prs needs a value", '--max-prs must be a whole number (got "two")']);
   });
 
+  it("reads --max-hours as hours above 0, and it becomes maxRunMs (unset by default)", () => {
+    expect(parseArgs(["--max-hours", "8"])).toEqual({ overrides: { maxRunMs: 8 * 3_600_000 } });
+    expect(parseArgs(["--max-hours=7.5", "--once"])).toEqual({ overrides: { once: true, maxRunMs: 7.5 * 3_600_000 } });
+    expect(parseArgs(["--max-hours", "0.001"])).toEqual({ overrides: { maxRunMs: 3600 } });
+    const { path, root } = configWith(() => undefined);
+    expect(loadConfig(path, { maxRunMs: 60_000 }, root).maxRunMs).toBe(60_000);
+    expect(loadConfig(path, {}, root).maxRunMs).toBeUndefined();
+    for (const bad of ["0", "eight", "-1", "0.0001", "8h"]) {
+      expect(errorsOf(() => parseArgs(["--max-hours", bad]))).toEqual([`--max-hours must be a number of hours above 0, such as 8 or 7.5 (got "${bad}")`]);
+    }
+    expect(errorsOf(() => parseArgs(["--max-hours"]))).toEqual(["--max-hours needs a value"]);
+  });
+
   it("returns empty overrides for no arguments", () => {
     expect(parseArgs([])).toEqual({ overrides: {} });
   });

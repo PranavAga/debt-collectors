@@ -7,6 +7,11 @@ import type { JobState } from "./state.ts";
 export const STOP_FILE = "STOP";
 export const LOCK_FILE = "crew.lock";
 
+/** True once `deadline` (the `--max-hours` limit, as epoch ms) has passed; never without one. */
+export function timeIsUp(deadline: number | undefined, now: number): boolean {
+  return deadline !== undefined && now >= deadline;
+}
+
 /** True when `.night/STOP` exists: finish the current step, then park. */
 export function stopRequested(nightDir: string): boolean {
   return existsSync(join(nightDir, STOP_FILE));

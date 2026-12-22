@@ -58,6 +58,12 @@ export type NightConfig = {
   readonly sonarWaitMs: number;
   /** An unfinished night older than this is not continued (amendment 9). */
   readonly nightMaxMs: number;
+  /**
+   * How long this start of the crew may run (`--max-hours`): then it stops by itself as a STOP file
+   * would (no new job; the jobs in flight finish). Counted from this start, not from the night's.
+   * Unset: no limit.
+   */
+  readonly maxRunMs?: number;
   readonly breaker: { readonly threshold: number; readonly pauseMs: number };
   readonly model: { readonly baseUrl: string; readonly model: string; readonly timeoutMs: number };
   readonly tirion: {
@@ -80,7 +86,7 @@ export type NightConfig = {
 };
 
 /** Values from the command line. They replace the file's values before validation. */
-export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean; scoutOnly?: boolean; maxPrs?: number };
+export type ConfigOverrides = { mode?: string; fixer?: string; once?: boolean; scoutOnly?: boolean; maxPrs?: number; maxRunMs?: number };
 export type CliOptions = { configPath?: string; overrides: ConfigOverrides };
 
 type RawConfig = Record<string, unknown>;
@@ -139,6 +145,11 @@ function createReader(raw: RawConfig) {
     return min;
   }
 
+  /** Like `int`, but a missing value stays `undefined`. */
+  function optInt(path: string, min: number): number | undefined {
+    return lookup(raw, path) === undefined ? undefined : int(path, min);
+  }
+
   /** Like `int`, but a missing value is `fallback`. */
   function intOr(path: string, min: number, fallback: number): number {
     return lookup(raw, path) === undefined ? fallback : int(path, min);
@@ -161,7 +172,7 @@ function createReader(raw: RawConfig) {
     return allowed[0];
   }
 
-  return { errors, fail, str, optStr, int, intOr, strs, oneOf };
+  return { errors, fail, str, optStr, int, optInt, intOr, strs, oneOf };
 }
 
 function describe(value: unknown): string {
@@ -171,7 +182,9 @@ function describe(value: unknown): string {
 type Reader = ReturnType<typeof createReader>;
 
 function readTimings(r: Reader) {
+  const maxRunMs = r.optInt("maxRunMs", 1000);
   return {
+    ...(maxRunMs === undefined ? {} : { maxRunMs }),
     leaseVisibilityMs: r.int("leaseVisibilityMs", 1000),
     leaseRenewMs: r.int("leaseRenewMs", 1000),
     heartbeatMs: r.int("heartbeatMs", 1000),
@@ -291,6 +304,7 @@ function definedOverrides(overrides: ConfigOverrides): RawConfig {
   if (overrides.mode !== undefined) result["mode"] = overrides.mode;
   if (overrides.fixer !== undefined) result["fixer"] = overrides.fixer;
   if (overrides.maxPrs !== undefined) result["maxPrsPerNight"] = overrides.maxPrs;
+  if (overrides.maxRunMs !== undefined) result["maxRunMs"] = overrides.maxRunMs;
   return result;
 }
 
@@ -313,16 +327,20 @@ export function loadConfig(
   return config;
 }
 
-type ValueFlag = "mode" | "fixer" | "configPath" | "maxPrs";
+type ValueFlag = "mode" | "fixer" | "configPath" | "maxPrs" | "maxHours";
 
 const VALUE_FLAGS: ReadonlyMap<string, ValueFlag> = new Map([
   ["--mode", "mode"],
   ["--fixer", "fixer"],
   ["--config", "configPath"],
   ["--max-prs", "maxPrs"],
+  ["--max-hours", "maxHours"],
 ]);
 
 const WHOLE_NUMBER = /^\d{1,9}$/;
+/** Hours, whole or with up to 3 decimals: `8`, `7.5`, `0.05`. */
+const HOURS = /^\d{1,4}(\.\d{1,3})?$/;
+const HOUR_MS = 3_600_000;
 
 function splitFlag(arg: string): [string, string | undefined] {
   const eq = arg.indexOf("=");
@@ -344,10 +362,19 @@ function readMaxPrs(text: string | undefined, errors: string[]): number | undefi
   return undefined;
 }
 
+/** `--max-hours` takes a number of hours above 0, and becomes `maxRunMs`. */
+function readMaxHours(text: string | undefined, errors: string[]): number | undefined {
+  if (text === undefined) return undefined;
+  const ms = HOURS.test(text) ? Math.round(Number(text) * HOUR_MS) : 0;
+  if (ms >= 1000) return ms;
+  errors.push(`--max-hours must be a number of hours above 0, such as 8 or 7.5 (got "${text}")`);
+  return undefined;
+}
+
 /** Turns `--mode local --once` style arguments into overrides. Lists every bad argument. */
 export function parseArgs(argv: readonly string[]): CliOptions {
   const errors: string[] = [];
-  const found: { mode?: string; fixer?: string; configPath?: string; maxPrs?: string; once?: boolean; scoutOnly?: boolean } = {};
+  const found: { mode?: string; fixer?: string; configPath?: string; maxPrs?: string; maxHours?: string; once?: boolean; scoutOnly?: boolean } = {};
   const args = [...argv];
   while (args.length > 0) {
     const [name, inline] = splitFlag(args.shift() ?? "");
@@ -364,11 +391,12 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       else found[key] = value;
     }
   }
-  const { configPath, maxPrs: maxPrsText, ...overrides } = found;
+  const { configPath, maxPrs: maxPrsText, maxHours: maxHoursText, ...overrides } = found;
   const maxPrs = readMaxPrs(maxPrsText, errors);
+  const maxRunMs = readMaxHours(maxHoursText, errors);
   if (errors.length > 0) throw new ConfigError(errors);
   return {
     ...(configPath === undefined ? {} : { configPath }),
-    overrides: { ...overrides, ...(maxPrs === undefined ? {} : { maxPrs }) },
+    overrides: { ...overrides, ...(maxPrs === undefined ? {} : { maxPrs }), ...(maxRunMs === undefined ? {} : { maxRunMs }) },
   };
 }

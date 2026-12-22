@@ -35,7 +35,7 @@
   "leaseVisibilityMs": 300000,
   "leaseRenewMs": 60000,
   "heartbeatMs": 300000,
-  "rescanMs": 1800000,
+  "rescanMs": 900000,
   "masterWatchMs": 120000,
   "pollMs": 5000,
   "sonarWaitMs": 1800000,

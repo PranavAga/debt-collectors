@@ -81,6 +81,12 @@ describe("runMain", () => {
     expect(errors).toEqual(['config: --max-prs must be a whole number (got "lots")']);
   });
 
+  it("rejects a --max-hours that is not a number of hours above 0", async () => {
+    const { errors, env } = project();
+    expect(await runMain(["--max-hours", "0"], env)).toBe(2);
+    expect(errors).toEqual(['config: --max-hours must be a number of hours above 0, such as 8 or 7.5 (got "0")']);
+  });
+
   it("--scout-only boots, scans once through the injected ports, and stops cleanly", async () => {
     const ports = { fetch: sonarFetch({ fixable: [rawIssue("K1", "src/main/a.ts", 5)] }), runner: gitRunner(repoWith("src/main/a.ts")), provider: localModel(SAFE) };
     const { cwd, errors, env } = project({ ...ports, sonarToken: "secret-token" });

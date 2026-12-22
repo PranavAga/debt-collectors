@@ -6,7 +6,7 @@ import type { OwnedLock } from "./mutex.ts";
 import { prsTonight } from "./publish.ts";
 import type { JobRunner } from "./runner.ts";
 import { isIndeterminate } from "./runner.ts";
-import { stopRequested } from "./safety.ts";
+import { stopRequested, timeIsUp } from "./safety.ts";
 import { JOB_STATES, isTerminal } from "./state.ts";
 import type { Job } from "./state.ts";
 
@@ -169,7 +169,7 @@ export function createJobLoop(ports: JobLoopPorts): JobLoop {
   }
 
   function mayLease(ctx: CrewContext): boolean {
-    if (ctx.signal.aborted || stopRequested(ctx.config.nightDir)) return false;
+    if (ctx.signal.aborted || stopRequested(ctx.config.nightDir) || timeIsUp(ctx.deadline, ctx.clock.now())) return false;
     return ctx.breaker.pausedUntil() === undefined;
   }
 
