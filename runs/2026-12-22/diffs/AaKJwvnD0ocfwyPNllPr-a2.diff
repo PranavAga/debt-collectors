@@ -1,0 +1,22 @@
+diff --git a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+index cf04dd750..faa53e9e5 100644
+--- a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
++++ b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+@@ -380,10 +380,13 @@ export const ChildernDetails = (
+       },
+       {
+         key: interpolate(keys['parentalResponsibility'], { firstname, lastname }),
+-        visuallyHiddenText: `${keys['child']} ${parseInt(child) + 1} ${interpolate(keys['parentalResponsibility'], {
+-          firstname,
+-          lastname,
+-        })}`,
++        visuallyHiddenText: `${keys['child']} ${Number.parseInt(child) + 1} ${interpolate(
++          keys['parentalResponsibility'],
++          {
++            firstname,
++            lastname,
++          }
++        )}`,
+         anchorReference: `parentalResponsibility-child-${child}`,
+         valueHtml: populateError(parentialResponsibility['statement'], parentialResponsibility['statement'], language),
+         changeUrl: applyParms(Urls['C100_CHILDERN_DETAILS_PARENTIAL_RESPONSIBILITY'], { childId: id }),
