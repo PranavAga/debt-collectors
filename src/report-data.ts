@@ -341,6 +341,14 @@ function stateAtEnd(job: Job, events: readonly LogEvent[]): JobState {
   return last !== undefined && isJobState(last) ? last : "TRIAGED";
 }
 
+/** The job as it stood at the night's end: its restated state, without what only a later night could set. */
+function asAtEnd(job: Job, events: readonly LogEvent[]): Job {
+  const state = stateAtEnd(job, events);
+  if (state === job.state) return job;
+  const { mergeSha: _mergeSha, verifiedOnMaster: _verifiedOnMaster, closure: _closure, ...kept } = job;
+  return { ...kept, state };
+}
+
 /**
  * The jobs that belong to the night: made, or still being worked on, while it ran, and (for a job
  * made earlier) logged by the night beyond the `master` watch. A job that changed after the night's
@@ -351,7 +359,7 @@ export function jobsOfNight(jobs: readonly Job[], night: Night, events: readonly
   const inWindow = jobs.filter((job) => job.createdAt <= (end ?? Number.POSITIVE_INFINITY) && job.updatedAt >= night.startedAt);
   return inWindow
     .filter((job) => workedOnInNight(job, night, events))
-    .map((job) => (end !== undefined && job.updatedAt > end ? { ...job, state: stateAtEnd(job, events) } : job));
+    .map((job) => (end !== undefined && job.updatedAt > end ? asAtEnd(job, events) : job));
 }
 
 // ---- headline --------------------------------------------------------------------------------
@@ -405,7 +413,7 @@ function headlineOf(input: ReportInput, events: readonly LogEvent[], before: Mea
     debt: debtOf(before, measuresAfter),
     codeSmells: pair(before, measuresAfter, "code_smells"),
     coverage: pair(before, measuresAfter, "coverage"),
-    issuesClosed: jobs.filter((job) => job.closure === "closed").length,
+    issuesClosed: jobs.filter((job) => job.state === "MERGED" && job.closure === "closed").length,
     mergedPrs: jobs.filter((job) => job.state === "MERGED").length,
     jobsByState: TERMINAL_STATES.map((state) => ({ state, count: jobs.filter((job) => job.state === state).length })),
     jobsQueued: jobs.filter((job) => QUEUED_STATES.includes(job.state)).length,

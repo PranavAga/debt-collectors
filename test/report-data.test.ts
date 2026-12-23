@@ -396,6 +396,30 @@ describe("helpers", () => {
     expect(jobsOfNight([merged], fixtureNight(), events)).toEqual([merged]);
   });
 
+  it("drops mergeSha, verifiedOnMaster and closure from a job shown at an earlier state", () => {
+    const carried = job("c", "MERGED", { prNumber: 7, createdAt: STARTED + 10, updatedAt: ENDED + 5000, mergeSha: "abc123", verifiedOnMaster: true, closure: "closed" });
+    const events = [nightEvent("scout", "c", "triage")];
+    const [shown] = jobsOfNight([carried], fixtureNight(), events);
+    expect(shown?.state).toBe("TRIAGED");
+    expect(shown).not.toHaveProperty("mergeSha");
+    expect(shown).not.toHaveProperty("verifiedOnMaster");
+    expect(shown).not.toHaveProperty("closure");
+    const data = buildReportData(fixtureInput({ jobs: jobsOfNight([carried], fixtureNight(), events), log: { events, skipped: 0 } }));
+    expect(data.headline.issuesClosed).toBe(0);
+    expect(data.headline.mergedPrs).toBe(0);
+  });
+
+  it("keeps closure and verifiedOnMaster on a job MERGED in the night and verified after its end", () => {
+    const merged = job("m", "MERGED", { createdAt: STARTED + 10, updatedAt: ENDED + 5000, mergeSha: "abc123", verifiedOnMaster: true, closure: "closed" });
+    const [shown] = jobsOfNight([merged], fixtureNight(), [nightEvent("job", "m", "MERGED")]);
+    expect(shown).toMatchObject({ state: "MERGED", mergeSha: "abc123", verifiedOnMaster: true, closure: "closed" });
+  });
+
+  it("does not count a non-MERGED job with closure closed as an issue closed", () => {
+    const data = buildReportData(fixtureInput({ jobs: [job("x", "ABANDONED", { closure: "closed" })], log: { events: [], skipped: 0 } }));
+    expect(data.headline.issuesClosed).toBe(0);
+  });
+
   it("never rewrites a state while the night has no end", () => {
     const merged = job("m", "MERGED", { createdAt: STARTED + 10, updatedAt: ENDED + 5000 });
     expect(jobsOfNight([merged], { date: DATE, startedAt: STARTED }, [])).toEqual([merged]);
