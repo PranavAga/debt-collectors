@@ -4,7 +4,7 @@ import { createModelPort } from "../src/models.ts";
 import type { AskFailure, AskJson, AskResult, JsonAgent, Validate } from "../src/models.ts";
 import { buildReportData, parseRunLog } from "../src/report-data.ts";
 import type { ReportData } from "../src/report-data.ts";
-import { LOG_TEXT, fixtureInput, fixtureNight, job } from "./helpers/reportKit.ts";
+import { LOG_TEXT, fixtureInput, fixtureJobs, fixtureNight, job } from "./helpers/reportKit.ts";
 import { localModel } from "./helpers/scoutKit.ts";
 
 const SIX = ["Headline", "Accounts settled", "Accounts in default", "Accounts we refused to touch", "Incidents", "What I need from you"];
@@ -265,7 +265,10 @@ describe("writeMorningReport: the red master", () => {
   });
 
   it("words each need in code: open PRs, unverified merges, pending closures", async () => {
-    const report = await writeMorningReport(full(), undefined);
+    const ciFailed = job("J16", "ABANDONED", { prNumber: 21, reason: "pr-ci-failed: build, lint" });
+    const report = await writeMorningReport(buildReportData(fixtureInput({ jobs: [...fixtureJobs(), ciFailed] })), undefined);
+    expect(report).toContain("(J9) was left open: its CI and SonarQube results did not come in time.");
+    expect(report).toContain("- [#21](https://github.com/PranavAga/prl-citizen-frontend/pull/21) (J16) was left open: its CI failed.");
     expect(report).toContain("- [#15](https://github.com/PranavAga/prl-citizen-frontend/pull/15) (J5) failed only the coverage gate.");
     expect(report).toContain("- [#16](https://github.com/PranavAga/prl-citizen-frontend/pull/16) (J6) has a merge conflict.");
     expect(report).toContain("(J7) changed after its checks, so it was not merged.");

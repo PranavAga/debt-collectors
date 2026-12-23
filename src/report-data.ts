@@ -1,5 +1,5 @@
 import type { Measures, Night } from "./night.ts";
-import { TERMINAL_STATES } from "./state.ts";
+import { JOB_STATES, TERMINAL_STATES } from "./state.ts";
 import type { Closure, Job, JobState } from "./state.ts";
 
 const QUEUED_STATES: readonly JobState[] = ["DISCOVERED", "TRIAGED"];
@@ -324,10 +324,34 @@ export function resolveNight(date: string, stored: Night | undefined, events: re
   };
 }
 
-/** The jobs that belong to the night's window: made, or still being worked on, while it ran. */
-export function jobsOfNight(jobs: readonly Job[], night: Night): Job[] {
-  const end = night.endedAt ?? Number.POSITIVE_INFINITY;
-  return jobs.filter((job) => job.createdAt <= end && job.updatedAt >= night.startedAt);
+function isJobState(step: string): step is JobState {
+  return (JOB_STATES as readonly string[]).includes(step);
+}
+
+/** A job made before the night is the night's only if the night logged it, and not just the `master` watch. */
+function workedOnInNight(job: Job, night: Night, events: readonly LogEvent[]): boolean {
+  if (job.createdAt >= night.startedAt) return true;
+  return events.some((event) => event.job === job.key && event.agent !== "master");
+}
+
+/** The state the night's log last gave the job; `TRIAGED` when the night only triaged it. */
+function stateAtEnd(job: Job, events: readonly LogEvent[]): JobState {
+  const steps = events.filter((event) => event.agent === "job" && event.job === job.key && isJobState(event.step));
+  const last = steps.at(-1)?.step;
+  return last !== undefined && isJobState(last) ? last : "TRIAGED";
+}
+
+/**
+ * The jobs that belong to the night: made, or still being worked on, while it ran, and (for a job
+ * made earlier) logged by the night beyond the `master` watch. A job that changed after the night's
+ * end is shown as it stood at the end.
+ */
+export function jobsOfNight(jobs: readonly Job[], night: Night, events: readonly LogEvent[]): Job[] {
+  const end = night.endedAt;
+  const inWindow = jobs.filter((job) => job.createdAt <= (end ?? Number.POSITIVE_INFINITY) && job.updatedAt >= night.startedAt);
+  return inWindow
+    .filter((job) => workedOnInNight(job, night, events))
+    .map((job) => (end !== undefined && job.updatedAt > end ? { ...job, state: stateAtEnd(job, events) } : job));
 }
 
 // ---- headline --------------------------------------------------------------------------------
@@ -556,7 +580,7 @@ function suspectsOf(input: ReportInput, events: readonly LogEvent[]): ReportData
   };
 }
 
-const OPEN_PR_CLASSES: readonly string[] = ["merge-conflict", "head-changed", "gate-coverage-only", "pr-closed"];
+const OPEN_PR_CLASSES: readonly string[] = ["merge-conflict", "head-changed", "gate-coverage-only", "pr-closed", "sonar-timeout", "pr-ci-failed"];
 
 function withPr(job: Job, repo: string): Pick<Need, "job" | "pr" | "prUrl"> {
   const prUrl = prUrlOf(repo, job.prNumber);

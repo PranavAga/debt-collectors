@@ -193,6 +193,8 @@ const OPEN_PR_TEXT: Readonly<Record<string, string>> = {
   "head-changed": "changed after its checks, so it was not merged",
   "gate-coverage-only": "failed only the coverage gate",
   "pr-closed": "was closed",
+  "sonar-timeout": "was left open: its CI and SonarQube results did not come in time",
+  "pr-ci-failed": "was left open: its CI failed",
 };
 
 function who(need: Need): string {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LogEvent } from "../src/report-data.ts";
 import { buildReportData, formatMinutes, jobsOfNight, measuresFromLog, parseRunLog, reasonClassOf, repoRelativeSuite, resolveNight } from "../src/report-data.ts";
 import { AFTER, BEFORE, DATE, ENDED, LOG_TEXT, REPO, SHA_RED, STARTED, fixtureInput, fixtureJobs, fixtureNight, job } from "./helpers/reportKit.ts";
 
@@ -48,7 +49,7 @@ describe("buildReportData: the headline", () => {
   });
 
   it("holds every count the prose may quote, so no sentence adds anything up", () => {
-    expect(buildReportData(fixtureInput()).counts).toEqual({ settled: 4, inDefault: 7, scoutSkipped: 118, skippedJobs: 3, incidents: 2, breakerTrips: 1, crashes: 1, resumes: 1, suspects: 1, needs: 9 });
+    expect(buildReportData(fixtureInput()).counts).toEqual({ settled: 4, inDefault: 7, scoutSkipped: 118, skippedJobs: 3, incidents: 2, breakerTrips: 1, crashes: 1, resumes: 1, suspects: 1, needs: 10 });
   });
 
   it("gives the night's times, the heartbeats, the mode and the last known master gate", () => {
@@ -256,7 +257,8 @@ describe("buildReportData: suspects", () => {
 
 describe("buildReportData: what a human has to do", () => {
   it("lists codes: red master, the label-only lock, open PRs, unverified merges, pending closures", () => {
-    const { needs } = buildReportData(fixtureInput());
+    const ciFailed = job("J16", "ABANDONED", { prNumber: 21, reason: "pr-ci-failed: build, lint" });
+    const { needs } = buildReportData(fixtureInput({ jobs: [...fixtureJobs(), ciFailed] }));
     expect(needs.map((n) => `${n.code}:${n.job ?? ""}:${n.detail ?? ""}`)).toEqual([
       "red-master::",
       "label-only-lock::",
@@ -264,7 +266,9 @@ describe("buildReportData: what a human has to do", () => {
       "open-pr:J6:merge-conflict",
       "open-pr:J7:head-changed",
       "open-pr:J8:pr-closed",
+      "open-pr:J9:sonar-timeout",
       "open-pr:J14:labelled",
+      "open-pr:J16:pr-ci-failed",
       "unverified-merge:J2:",
       "pending-closure:J3:",
     ]);
@@ -302,6 +306,10 @@ describe("buildReportData: an empty night", () => {
     expect(data).not.toHaveProperty("suspects");
   });
 });
+
+function nightEvent(agent: string, jobKey: string, step: string): LogEvent {
+  return { time: "2026-12-19T23:00:00.000Z", agent, job: jobKey, step, msg: step };
+}
 
 describe("helpers", () => {
   it("formats minutes as hours and minutes", () => {
@@ -349,9 +357,47 @@ describe("helpers", () => {
   it("keeps the jobs made or worked on inside the night's window", () => {
     const night = fixtureNight();
     const jobs = [job("in", "MERGED"), job("old", "MERGED", { createdAt: STARTED - 9000, updatedAt: STARTED - 5000 }), job("late", "MERGED", { createdAt: ENDED + 5000, updatedAt: ENDED + 6000 }), job("carried", "MERGED", { createdAt: STARTED - 9000, updatedAt: STARTED + 100 })];
-    expect(jobsOfNight(jobs, night).map((j) => j.key)).toEqual(["in", "carried"]);
-    expect(jobsOfNight(jobs, { date: DATE, startedAt: STARTED }).map((j) => j.key)).toEqual(["in", "late", "carried"]);
+    const events = [nightEvent("scout", "carried", "triage")];
+    expect(jobsOfNight(jobs, night, events).map((j) => j.key)).toEqual(["in", "carried"]);
+    expect(jobsOfNight(jobs, { date: DATE, startedAt: STARTED }, events).map((j) => j.key)).toEqual(["in", "late", "carried"]);
     expect(fixtureJobs()).toHaveLength(15);
     expect(AFTER.sqale_index).toBe(480);
+  });
+
+  it("drops an old job that only the master watch touched", () => {
+    const old = job("old", "MERGED", { createdAt: STARTED - 9000, updatedAt: STARTED + 100 });
+    expect(jobsOfNight([old], fixtureNight(), [nightEvent("master", "old", "green")])).toEqual([]);
+  });
+
+  it("keeps an old job that has a job event in the night", () => {
+    const old = job("old", "MERGED", { createdAt: STARTED - 9000, updatedAt: STARTED + 100 });
+    expect(jobsOfNight([old], fixtureNight(), [nightEvent("job", "old", "MERGED")]).map((j) => j.key)).toEqual(["old"]);
+  });
+
+  it("keeps a job created in the window even with no events", () => {
+    expect(jobsOfNight([job("new", "SKIPPED")], fixtureNight(), []).map((j) => j.key)).toEqual(["new"]);
+  });
+
+  it("shows a job triaged in the night and merged after its end as TRIAGED", () => {
+    const carried = job("c", "MERGED", { prNumber: 7, createdAt: STARTED + 10, updatedAt: ENDED + 5000 });
+    const [shown] = jobsOfNight([carried], fixtureNight(), [nightEvent("scout", "c", "triage")]);
+    expect(shown).toEqual({ ...carried, state: "TRIAGED" });
+  });
+
+  it("shows the night's last job state for a job that changed after the end", () => {
+    const carried = job("c", "MERGED", { createdAt: STARTED + 10, updatedAt: ENDED + 5000 });
+    const events = [nightEvent("job", "c", "TESTED"), nightEvent("job", "c", "incident"), nightEvent("job", "c", "PR_OPEN")];
+    expect(jobsOfNight([carried], fixtureNight(), events)[0]?.state).toBe("PR_OPEN");
+  });
+
+  it("keeps a job MERGED in the night when it was patched after the end", () => {
+    const merged = job("m", "MERGED", { createdAt: STARTED + 10, updatedAt: ENDED + 5000, verifiedOnMaster: true });
+    const events = [nightEvent("job", "m", "TESTED"), nightEvent("job", "m", "MERGED"), nightEvent("master", "m", "green")];
+    expect(jobsOfNight([merged], fixtureNight(), events)).toEqual([merged]);
+  });
+
+  it("never rewrites a state while the night has no end", () => {
+    const merged = job("m", "MERGED", { createdAt: STARTED + 10, updatedAt: ENDED + 5000 });
+    expect(jobsOfNight([merged], { date: DATE, startedAt: STARTED }, [])).toEqual([merged]);
   });
 });

@@ -164,7 +164,7 @@ export async function runReport(argv: readonly string[], env: ReportEnv): Promis
   const theNight = resolveNight(night.date, readNight(config.nightDir), log.events);
   let jobs: Job[];
   try {
-    jobs = jobsOfNight(readJobsReadOnly(jobsPath), theNight);
+    jobs = jobsOfNight(readJobsReadOnly(jobsPath), theNight, log.events);
   } catch (error) {
     env.stderr(`report: cannot read ${jobsPath}: ${describeError(error)}`);
     return 2;
