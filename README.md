@@ -224,6 +224,8 @@ Earlier nights found and fixed bigger problems: Tirion changing nothing because 
 
 One local model for every role means no model swaps all night. The 9b was picked in the [bake-off](runs/bakeoff.md); `qwen2.5-coder` failed tool calling through Ollama, and thinking mode was ~30× slower for the same triage answer. Every Tirion session, with its model, events and commit, is in [`docs/tirion/`](docs/tirion/README.md).
 
+**Other AI tools:** Claude Code (Claude Opus/Sonnet) as a coding assistant and for reviewing Tirion's sessions; it wrote no crew code.
+
 ## Repo layout
 
 ```
