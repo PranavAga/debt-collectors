@@ -2,7 +2,7 @@
 
 ## Headline
 
-The crew spent 9 h 6 min on a night that ended cleanly, recovering 2 h 33 min of technical debt while settling 33 accounts.
+The night was a long haul that ended cleanly, recovering debt in the process while settling accounts with care.
 
 | Measure | Before | After | Change |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ The crew spent 9 h 6 min on a night that ended cleanly, recovering 2 h 33 min of
 
 ## Accounts settled
 
-33 PRs were merged after verifying changes on the master branch, closing issues in SonarQube along the way.
+33 account(s) settled.
 
 | Issue | State | Rule | File | PR | Added lines | Attempts | Verified on master | Closure | Skeptic |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ The crew spent 9 h 6 min on a night that ended cleanly, recovering 2 h 33 min of
 
 ## Accounts in default
 
-15 accounts drifted into default due to linting errors, whitespace mismatches, or skeptic rejections.
+15 account(s) in default, with the complaint behind each.
 
 | Issue | Rule | File | PR | Attempts | Reason | Complaint |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ By reason:
 
 ## Accounts we refused to touch
 
-The Scout ignored 19 issues and refused 19 jobs because the triage logic marked them as invalid or safe to skip.
+The Scout refused 19 issue(s) over 19 scan(s), and 19 job(s) were skipped.
 
 Skipped by the Scout, summed over every scan:
 
@@ -138,6 +138,8 @@ Breaker trips, crashes and resumes:
 
 ## What I need from you
 
-1 item(s) need a human.
+3 item(s) need a human.
 
+- [#40](https://github.com/PranavAga/prl-citizen-frontend/pull/40) (AaKJ6gDcxaliKM4HeQgk) was left open: its CI and SonarQube results did not come in time.
+- [#41](https://github.com/PranavAga/prl-citizen-frontend/pull/41) (AaKJ6gC4xaliKM4HeQgd) was left open: its CI and SonarQube results did not come in time.
 - 4 queued job(s) carry over to the next night.
