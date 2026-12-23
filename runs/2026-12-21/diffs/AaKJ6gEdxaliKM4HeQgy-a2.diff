@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/applicationWithinProceedingsSequence.ts b/src/main/steps/applicationWithinProceedingsSequence.ts
+index 1bfff256d..719e6a3d3 100644
+--- a/src/main/steps/applicationWithinProceedingsSequence.ts
++++ b/src/main/steps/applicationWithinProceedingsSequence.ts
+@@ -193,8 +193,8 @@ export const applicationWithinProceedingsSequence: Step[] = [
+         ? (applyParms(APPLICATION_WITHIN_PROCEEDINGS_CHECK_YOUR_ANSWER, {
+             partyType: req?.params.partyType as PartyType,
+             applicationType: req?.params.applicationType as AWPApplicationType,
+-            applicationReason: req?.params.applicationReason as AWPApplicationReason,
+-          }) as PageLink)
++            applicationReason: req?.params.applicationReason,
++          ) as PageLink)
+         : (applyParms(APPLICATION_WITHIN_PROCEEDINGS_URGENT_REQUEST, {
+             partyType: req?.params.partyType as PartyType,
+             applicationType: req?.params.applicationType as AWPApplicationType,

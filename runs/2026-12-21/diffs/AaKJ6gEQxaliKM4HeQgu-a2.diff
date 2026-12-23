@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/respondent/task-list/index.ts b/src/main/steps/respondent/task-list/index.ts
+index 17ce35aed..fce08b829 100644
+--- a/src/main/steps/respondent/task-list/index.ts
++++ b/src/main/steps/respondent/task-list/index.ts
+@@ -7,9 +7,8 @@ export const getRespondent = (userCase: Partial<CaseWithId>, userId: string): Pa
+   if (userCase && userCase.caseTypeOfApplication === CaseType.C100) {
+     const respondent = getRespondentPartyDetailsCa(userCase, userId);
+     return respondent?.value;
+-  } else {
+-    return userCase?.respondentsFL401;
+   }
++return userCase?.respondentsFL401;}
+ };
+ 
+ export const getRespondentName = (respondent: PartyDetails | undefined): string => {

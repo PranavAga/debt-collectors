@@ -1,0 +1,958 @@
+2026-12-21T17:02:50.558Z · crew · - · start · crew started (mode merge, fixer tirion, tool journal explicit)
+2026-12-21T17:02:50.994Z · crew · - · measures · measures before: {"coverage":96.9,"code_smells":169,"sqale_index":748}
+2026-12-21T17:02:51.002Z · scout · - · boot-scan · scan at boot
+2026-12-21T17:02:54.416Z · scout · - · scan · scan done: seen 221, queued 0, recovered 0, skipped none, deferred already-attempted=115 file-busy=54 queue-full=52, 0 triage call(s) in 0.0 s
+2026-12-21T17:03:44.789Z · job · AaKJ6f9jxaliKM4HeQfn · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\157 on night/AaKJ6f9jxaliKM4HeQfn, base 03854e5522
+2026-12-21T17:03:44.809Z · job · AaKJ6f9jxaliKM4HeQfn · FIXING · fix attempt 1 started
+2026-12-21T17:03:44.879Z · job · AaKJ6f9axaliKM4HeQfh · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\159 on night/AaKJ6f9axaliKM4HeQfh, base 03854e5522
+2026-12-21T17:03:45.171Z · tirion · AaKJ6f9jxaliKM4HeQfn · start · tirion fix-AaKJ6f9jxaliKM4HeQfn-a1 started
+2026-12-21T17:04:57.364Z · master · - · green · master green at 03854e5522: 0 merge(s) verified, 0 issue(s) closed
+2026-12-21T17:06:17.594Z · tirion · AaKJ6f9jxaliKM4HeQfn · exit · tirion fix-AaKJ6f9jxaliKM4HeQfn-a1: exit 0 in 152 s, 4 model requests, 3 tool calls, 37830 in / 554 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:06:18.434Z · job · AaKJ6f9jxaliKM4HeQfn · FIXED · fix attempt 1 finished
+2026-12-21T17:07:55.525Z · crew · - · heartbeat · alive
+2026-12-21T17:10:53.659Z · gatekeeper · AaKJ6f9jxaliKM4HeQfn · check · attempt 1: every check passed after scope 143 ms, size 54 ms, whitespace 53 ms, eslint 19018 ms, tsc 8081 ms, jest 234308 ms, counts 13326 ms, line 2 ms
+2026-12-21T17:11:14.948Z · skeptic · AaKJ6f9jxaliKM4HeQfn · allow · allow: The diff only removes the unreachable else block and its code, which is exactly what the rule fix requires. (16015 ms)
+2026-12-21T17:11:16.822Z · job · AaKJ6f9jxaliKM4HeQfn · TESTED · local checks passed (scope 143 ms, size 54 ms, whitespace 53 ms, eslint 19018 ms, tsc 8081 ms, jest 234308 ms, counts 13326 ms, line 2 ms); committed 8a16792109
+2026-12-21T17:11:16.828Z · job · AaKJ6f9jxaliKM4HeQfn · REVIEWED · the Skeptic found no behaviour change (The diff only removes the unreachable else block and its code, which is exactly what the rule fix requires.)
+2026-12-21T17:11:16.837Z · job · AaKJ6f9axaliKM4HeQfh · FIXING · fix attempt 1 started
+2026-12-21T17:11:18.331Z · tirion · AaKJ6f9axaliKM4HeQfh · start · tirion fix-AaKJ6f9axaliKM4HeQfh-a1 started
+2026-12-21T17:11:22.781Z · job · AaKJ6f9jxaliKM4HeQfn · PUSHED · pushed night/AaKJ6f9jxaliKM4HeQfn: origin nothing -> 8a16792109
+2026-12-21T17:11:29.309Z · job · AaKJ6f9jxaliKM4HeQfn · PR_OPEN · opened PR #51 https://github.com/PranavAga/prl-citizen-frontend/pull/51
+2026-12-21T17:11:29.374Z · job · AaKJ6f9jxaliKM4HeQfn · SONAR_PENDING · waiting for CI and SonarQube on PR #51 at 8a16792109
+2026-12-21T17:11:32.191Z · sonar · AaKJ6f9jxaliKM4HeQfn · waiting · PR #51: ci pending
+2026-12-21T17:12:43.451Z · tirion · AaKJ6f9axaliKM4HeQfh · exit · tirion fix-AaKJ6f9axaliKM4HeQfh-a1: exit 0 in 85 s, 3 model requests, 2 tool calls, 27820 in / 291 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:12:43.732Z · job · AaKJ6f9axaliKM4HeQfh · FIXED · fix attempt 1 finished
+2026-12-21T17:12:54.440Z · crew · - · heartbeat · alive
+2026-12-21T17:14:48.949Z · sonar · AaKJ6f9jxaliKM4HeQfn · waiting · PR #51: poll failed: gh pr view 51 --repo PranavAga/prl-citizen-frontend --json number,state,url,headRefName,headRefOid,baseRefName,isCrossRepository,mergedAt,mergeCommit,labels: exit 1: Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+2026-12-21T17:15:56.218Z · job · AaKJ6f9jxaliKM4HeQfn · GATE_PASSED · PR #51: ci passed, the gate is OK, no new issues
+2026-12-21T17:16:02.475Z · job · AaKJ6f9jxaliKM4HeQfn · MERGED · PR #51 https://github.com/PranavAga/prl-citizen-frontend/pull/51 merged (squash); merge commit c489a914bc
+2026-12-21T17:16:03.826Z · job · AaKJ6f9jxaliKM4HeQfn · cleanup · deleted night/AaKJ6f9jxaliKM4HeQfn on origin
+2026-12-21T17:16:04.299Z · gatekeeper · AaKJ6f9axaliKM4HeQfh · check · attempt 1: every check passed after scope 147 ms, size 56 ms, whitespace 54 ms, eslint 6591 ms, tsc 7239 ms, jest 176793 ms, counts 9556 ms, line 0 ms
+2026-12-21T17:16:07.442Z · job · AaKJ6f9jxaliKM4HeQfn · cleanup · deleted the local branch night/AaKJ6f9jxaliKM4HeQfn
+2026-12-21T17:16:20.155Z · skeptic · AaKJ6f9axaliKM4HeQfh · allow · allow: The diff only removes the unnecessary 'else' block and returns the value at the same indentation level as before, preserving identical execution flow. (15437 ms)
+2026-12-21T17:16:20.612Z · job · AaKJ6f9axaliKM4HeQfh · TESTED · local checks passed (scope 147 ms, size 56 ms, whitespace 54 ms, eslint 6591 ms, tsc 7239 ms, jest 176793 ms, counts 9556 ms, line 0 ms); committed f8b10b69b9
+2026-12-21T17:16:20.618Z · job · AaKJ6f9axaliKM4HeQfh · REVIEWED · the Skeptic found no behaviour change (The diff only removes the unnecessary 'else' block and returns the value at the same indentation level as before, preserving identical execution flow.)
+2026-12-21T17:16:24.564Z · job · AaKJ6f9axaliKM4HeQfh · PUSHED · pushed night/AaKJ6f9axaliKM4HeQfh: origin nothing -> f8b10b69b9
+2026-12-21T17:16:28.991Z · job · AaKJ6f9axaliKM4HeQfh · PR_OPEN · opened PR #52 https://github.com/PranavAga/prl-citizen-frontend/pull/52
+2026-12-21T17:16:29.073Z · job · AaKJ6f9axaliKM4HeQfh · SONAR_PENDING · waiting for CI and SonarQube on PR #52 at f8b10b69b9
+2026-12-21T17:16:31.053Z · sonar · AaKJ6f9axaliKM4HeQfh · waiting · PR #52: ci missing
+2026-12-21T17:16:38.222Z · sonar · AaKJ6f9axaliKM4HeQfh · waiting · PR #52: ci pending
+2026-12-21T17:16:40.395Z · job · AaKJ6f_4xaliKM4HeQgJ · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\162 on night/AaKJ6f_4xaliKM4HeQgJ, base c489a914bc
+2026-12-21T17:16:40.413Z · job · AaKJ6f_4xaliKM4HeQgJ · FIXING · fix attempt 1 started
+2026-12-21T17:16:40.851Z · tirion · AaKJ6f_4xaliKM4HeQgJ · start · tirion fix-AaKJ6f_4xaliKM4HeQgJ-a1 started
+2026-12-21T17:17:54.423Z · scout · - · rescan · rescan due
+2026-12-21T17:17:54.453Z · crew · - · heartbeat · alive
+2026-12-21T17:18:10.994Z · scout · AaKJ6gEtxaliKM4HeQhD · triage · SAFE in 14721 ms, 43 output tokens: SAFE: The fix is a mechanical replacement of string concatenation with template literals without changing behavior and adds only one line.
+2026-12-21T17:18:27.164Z · tirion · AaKJ6f_4xaliKM4HeQgJ · exit · tirion fix-AaKJ6f_4xaliKM4HeQgJ-a1: exit 0 in 106 s, 3 model requests, 2 tool calls, 28093 in / 329 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:18:27.494Z · job · AaKJ6f_4xaliKM4HeQgJ · FIXED · fix attempt 1 finished
+2026-12-21T17:18:37.105Z · scout · AaKJ6gDcxaliKM4HeQgn · triage · SAFE in 25989 ms, 50 output tokens: Replaces string concatenation with a template literal on a single line where the operands are clearly known to be strings or numbers.
+2026-12-21T17:18:52.048Z · scout · AaKJ6gAsxaliKM4HeQgM · triage · invalid answer: does not match the schema: { "est_lines": 1, "reason": "The 'else' after the return statement on line 36 is unnecessary since the code falls through to a default case; removing it replaces the else block with a direct return, p
+2026-12-21T17:19:01.518Z · scout · AaKJ6gAsxaliKM4HeQgN · triage · SAFE in 9444 ms, 44 output tokens: The code returns in the if branch so the else block is dead code; extracting it as a separate return statement preserves behavior and adds just one line.
+2026-12-21T17:19:02.956Z · scout · - · scan · scan done: seen 221, queued 3, recovered 0, skipped triage-invalid=1, deferred already-attempted=115 file-busy=72 queue-full=30, 4 triage call(s) in 65.2 s
+2026-12-21T17:19:24.669Z · gatekeeper · AaKJ6f_4xaliKM4HeQgJ · check · attempt 1: every check passed after scope 227 ms, size 84 ms, whitespace 84 ms, eslint 11391 ms, tsc 14664 ms, jest 24089 ms, counts 6628 ms, line 0 ms
+2026-12-21T17:19:34.094Z · skeptic · AaKJ6f_4xaliKM4HeQgJ · allow · allow: The diff only refactors the code by removing the redundant 'else' block and matching the intended fix, leaving the program's behavior unchanged. (9352 ms)
+2026-12-21T17:19:34.486Z · job · AaKJ6f_4xaliKM4HeQgJ · TESTED · local checks passed (scope 227 ms, size 84 ms, whitespace 84 ms, eslint 11391 ms, tsc 14664 ms, jest 24089 ms, counts 6628 ms, line 0 ms); committed 951a7b9113
+2026-12-21T17:19:34.492Z · job · AaKJ6f_4xaliKM4HeQgJ · REVIEWED · the Skeptic found no behaviour change (The diff only refactors the code by removing the redundant 'else' block and matching the intended fix, leaving the program's behavior unchanged.)
+2026-12-21T17:19:38.319Z · job · AaKJ6f_4xaliKM4HeQgJ · PUSHED · pushed night/AaKJ6f_4xaliKM4HeQgJ: origin nothing -> 951a7b9113
+2026-12-21T17:19:43.123Z · job · AaKJ6f_4xaliKM4HeQgJ · PR_OPEN · opened PR #53 https://github.com/PranavAga/prl-citizen-frontend/pull/53
+2026-12-21T17:19:43.207Z · job · AaKJ6f_4xaliKM4HeQgJ · SONAR_PENDING · waiting for CI and SonarQube on PR #53 at 951a7b9113
+2026-12-21T17:19:45.289Z · sonar · AaKJ6f_4xaliKM4HeQgJ · waiting · PR #53: ci missing
+2026-12-21T17:19:52.521Z · sonar · AaKJ6f_4xaliKM4HeQgJ · waiting · PR #53: ci pending
+2026-12-21T17:20:01.712Z · job · AaKJ6f9axaliKM4HeQfh · GATE_PASSED · PR #52: ci passed, the gate is OK, no new issues
+2026-12-21T17:20:08.795Z · job · AaKJ6f9axaliKM4HeQfh · MERGED · PR #52 https://github.com/PranavAga/prl-citizen-frontend/pull/52 merged (squash); merge commit d11d7efbd8
+2026-12-21T17:20:09.886Z · job · AaKJ6f9axaliKM4HeQfh · cleanup · deleted night/AaKJ6f9axaliKM4HeQfh on origin
+2026-12-21T17:20:11.741Z · job · AaKJ6f9axaliKM4HeQfh · cleanup · deleted the local branch night/AaKJ6f9axaliKM4HeQfh
+2026-12-21T17:20:31.673Z · job · AaKJwvnD0ocfwyPNllPb · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\163 on night/AaKJwvnD0ocfwyPNllPb, base d11d7efbd8
+2026-12-21T17:20:31.687Z · job · AaKJwvnD0ocfwyPNllPb · FIXING · fix attempt 1 started
+2026-12-21T17:20:31.980Z · tirion · AaKJwvnD0ocfwyPNllPb · start · tirion fix-AaKJwvnD0ocfwyPNllPb-a1 started
+2026-12-21T17:21:45.367Z · tirion · AaKJwvnD0ocfwyPNllPb · exit · tirion fix-AaKJwvnD0ocfwyPNllPb-a1: exit 0 in 73 s, 3 model requests, 2 tool calls, 27997 in / 243 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:21:45.793Z · job · AaKJwvnD0ocfwyPNllPb · FIXED · fix attempt 1 finished
+2026-12-21T17:22:54.463Z · crew · - · heartbeat · alive
+2026-12-21T17:25:03.144Z · job · AaKJ6f_4xaliKM4HeQgJ · GATE_PASSED · PR #53: ci passed, the gate is OK, no new issues
+2026-12-21T17:25:26.234Z · job · AaKJ6f_4xaliKM4HeQgJ · MERGED · PR #53 https://github.com/PranavAga/prl-citizen-frontend/pull/53 merged (squash); merge commit a8c7239769
+2026-12-21T17:25:29.757Z · job · AaKJ6f_4xaliKM4HeQgJ · cleanup · deleted night/AaKJ6f_4xaliKM4HeQgJ on origin
+2026-12-21T17:25:34.437Z · job · AaKJ6f_4xaliKM4HeQgJ · cleanup · deleted the local branch night/AaKJ6f_4xaliKM4HeQgJ
+2026-12-21T17:25:45.559Z · gatekeeper · AaKJwvnD0ocfwyPNllPb · check · attempt 1: every check passed after scope 140 ms, size 55 ms, whitespace 53 ms, eslint 6198 ms, tsc 7221 ms, jest 216574 ms, counts 9513 ms, line 3 ms
+2026-12-21T17:25:58.205Z · job · AaKJ6gEtxaliKM4HeQhD · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\164 on night/AaKJ6gEtxaliKM4HeQhD, base a8c7239769
+2026-12-21T17:26:01.257Z · skeptic · AaKJwvnD0ocfwyPNllPb · allow · allow: The diff only replaces the global parseInt with Number.parseInt without altering any logic or arguments. (15599 ms)
+2026-12-21T17:26:01.596Z · job · AaKJwvnD0ocfwyPNllPb · TESTED · local checks passed (scope 140 ms, size 55 ms, whitespace 53 ms, eslint 6198 ms, tsc 7221 ms, jest 216574 ms, counts 9513 ms, line 3 ms); committed c0950349ef
+2026-12-21T17:26:01.601Z · job · AaKJwvnD0ocfwyPNllPb · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt with Number.parseInt without altering any logic or arguments.)
+2026-12-21T17:26:01.609Z · job · AaKJ6gEtxaliKM4HeQhD · FIXING · fix attempt 1 started
+2026-12-21T17:26:01.962Z · tirion · AaKJ6gEtxaliKM4HeQhD · start · tirion fix-AaKJ6gEtxaliKM4HeQhD-a1 started
+2026-12-21T17:26:06.378Z · job · AaKJwvnD0ocfwyPNllPb · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPb: origin nothing -> c0950349ef
+2026-12-21T17:26:11.809Z · job · AaKJwvnD0ocfwyPNllPb · PR_OPEN · opened PR #54 https://github.com/PranavAga/prl-citizen-frontend/pull/54
+2026-12-21T17:26:11.989Z · job · AaKJwvnD0ocfwyPNllPb · SONAR_PENDING · waiting for CI and SonarQube on PR #54 at c0950349ef
+2026-12-21T17:26:14.922Z · sonar · AaKJwvnD0ocfwyPNllPb · waiting · PR #54: ci pending
+2026-12-21T17:27:34.079Z · tirion · AaKJ6gEtxaliKM4HeQhD · exit · tirion fix-AaKJ6gEtxaliKM4HeQhD-a1: exit 0 in 92 s, 3 model requests, 3 tool calls, 27612 in / 301 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:27:34.363Z · job · AaKJ6gEtxaliKM4HeQhD · FIXED · fix attempt 1 finished
+2026-12-21T17:27:54.496Z · crew · - · heartbeat · alive
+2026-12-21T17:30:08.309Z · job · AaKJwvnD0ocfwyPNllPb · GATE_PASSED · PR #54: ci passed, the gate is OK, no new issues
+2026-12-21T17:30:19.563Z · job · AaKJwvnD0ocfwyPNllPb · MERGED · PR #54 https://github.com/PranavAga/prl-citizen-frontend/pull/54 merged (squash); merge commit 425f871a46
+2026-12-21T17:30:21.323Z · job · AaKJwvnD0ocfwyPNllPb · cleanup · deleted night/AaKJwvnD0ocfwyPNllPb on origin
+2026-12-21T17:30:23.132Z · job · AaKJwvnD0ocfwyPNllPb · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPb
+2026-12-21T17:30:26.327Z · gatekeeper · AaKJ6gEtxaliKM4HeQhD · check · attempt 1: every check passed after scope 140 ms, size 54 ms, whitespace 52 ms, eslint 6119 ms, tsc 7206 ms, jest 146776 ms, counts 11478 ms, line 1 ms
+2026-12-21T17:30:36.061Z · skeptic · AaKJ6gEtxaliKM4HeQhD · allow · allow: The diff only converts string concatenation to a template literal without changing the resulting string value or program logic. (9408 ms)
+2026-12-21T17:30:36.920Z · job · AaKJ6gEtxaliKM4HeQhD · TESTED · local checks passed (scope 140 ms, size 54 ms, whitespace 52 ms, eslint 6119 ms, tsc 7206 ms, jest 146776 ms, counts 11478 ms, line 1 ms); committed 3fb9619582
+2026-12-21T17:30:36.925Z · job · AaKJ6gEtxaliKM4HeQhD · REVIEWED · the Skeptic found no behaviour change (The diff only converts string concatenation to a template literal without changing the resulting string value or program logic.)
+2026-12-21T17:30:42.328Z · job · AaKJ6gEtxaliKM4HeQhD · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhD: origin nothing -> 3fb9619582
+2026-12-21T17:30:46.752Z · job · AaKJ6gEtxaliKM4HeQhD · PR_OPEN · opened PR #55 https://github.com/PranavAga/prl-citizen-frontend/pull/55
+2026-12-21T17:30:46.816Z · job · AaKJ6gEtxaliKM4HeQhD · SONAR_PENDING · waiting for CI and SonarQube on PR #55 at 3fb9619582
+2026-12-21T17:30:49.022Z · sonar · AaKJ6gEtxaliKM4HeQhD · waiting · PR #55: ci missing
+2026-12-21T17:30:50.510Z · job · AaKJ6gDcxaliKM4HeQgn · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\165 on night/AaKJ6gDcxaliKM4HeQgn, base 425f871a46
+2026-12-21T17:30:50.526Z · job · AaKJ6gDcxaliKM4HeQgn · FIXING · fix attempt 1 started
+2026-12-21T17:30:50.786Z · tirion · AaKJ6gDcxaliKM4HeQgn · start · tirion fix-AaKJ6gDcxaliKM4HeQgn-a1 started
+2026-12-21T17:30:56.188Z · sonar · AaKJ6gEtxaliKM4HeQhD · waiting · PR #55: ci pending
+2026-12-21T17:31:59.585Z · tirion · AaKJ6gDcxaliKM4HeQgn · exit · tirion fix-AaKJ6gDcxaliKM4HeQgn-a1: exit 0 in 69 s, 3 model requests, 2 tool calls, 27393 in / 214 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:31:59.828Z · job · AaKJ6gDcxaliKM4HeQgn · FIXED · fix attempt 1 finished
+2026-12-21T17:32:33.241Z · gatekeeper · AaKJ6gDcxaliKM4HeQgn · check · attempt 1: every check passed after scope 147 ms, size 55 ms, whitespace 53 ms, eslint 6088 ms, tsc 7200 ms, jest 14816 ms, counts 5048 ms, line 0 ms
+2026-12-21T17:32:38.740Z · skeptic · AaKJ6gDcxaliKM4HeQgn · allow · allow: The diff replaces string concatenation with a template literal to build an identical string without changing program behavior. (5444 ms)
+2026-12-21T17:32:39.037Z · job · AaKJ6gDcxaliKM4HeQgn · TESTED · local checks passed (scope 147 ms, size 55 ms, whitespace 53 ms, eslint 6088 ms, tsc 7200 ms, jest 14816 ms, counts 5048 ms, line 0 ms); committed d26e667839
+2026-12-21T17:32:39.044Z · job · AaKJ6gDcxaliKM4HeQgn · REVIEWED · the Skeptic found no behaviour change (The diff replaces string concatenation with a template literal to build an identical string without changing program behavior.)
+2026-12-21T17:32:43.392Z · job · AaKJ6gDcxaliKM4HeQgn · PUSHED · pushed night/AaKJ6gDcxaliKM4HeQgn: origin nothing -> d26e667839
+2026-12-21T17:32:47.968Z · job · AaKJ6gDcxaliKM4HeQgn · PR_OPEN · opened PR #56 https://github.com/PranavAga/prl-citizen-frontend/pull/56
+2026-12-21T17:32:48.028Z · job · AaKJ6gDcxaliKM4HeQgn · SONAR_PENDING · waiting for CI and SonarQube on PR #56 at d26e667839
+2026-12-21T17:32:50.465Z · sonar · AaKJ6gDcxaliKM4HeQgn · waiting · PR #56: ci missing
+2026-12-21T17:32:54.429Z · scout · - · rescan · rescan due
+2026-12-21T17:32:54.509Z · crew · - · heartbeat · alive
+2026-12-21T17:32:55.780Z · scout · AaKJwvnD0ocfwyPNllPc · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-21T17:32:59.101Z · sonar · AaKJ6gDcxaliKM4HeQgn · waiting · PR #56: ci pending
+2026-12-21T17:33:07.210Z · scout · AaKJ6f9axaliKM4HeQfi · triage · SAFE in 11342 ms, 60 output tokens: The 'else' block is unreachable because the first branch already returns a value; removing it and moving its body up is a safe mechanical refactor that does not change program behavior.
+2026-12-21T17:33:20.222Z · scout · AaKJ6f5lxaliKM4HeQfA · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "This rule forbids the `else` block after a `return`, but it is safe to remove because the fix changes program behavior (the return values for different branches change
+2026-12-21T17:33:28.385Z · scout · AaKJ6f5lxaliKM4HeQfB · triage · SAFE in 8142 ms, 48 output tokens: The 'else' block does not introduce new declarations and can be collapsed into a ternary expression without changing behavior.
+2026-12-21T17:33:29.282Z · scout · - · scan · scan done: seen 221, queued 3, recovered 0, skipped triage-invalid=1, deferred already-attempted=119 file-busy=70 queue-full=28, 3 triage call(s) in 32.4 s
+2026-12-21T17:34:17.715Z · job · AaKJ6gEtxaliKM4HeQhD · GATE_PASSED · PR #55: ci passed, the gate is OK, no new issues
+2026-12-21T17:34:24.143Z · job · AaKJ6gEtxaliKM4HeQhD · MERGED · PR #55 https://github.com/PranavAga/prl-citizen-frontend/pull/55 merged (squash); merge commit 08b5fe7b77
+2026-12-21T17:34:25.188Z · job · AaKJ6gEtxaliKM4HeQhD · cleanup · deleted night/AaKJ6gEtxaliKM4HeQhD on origin
+2026-12-21T17:34:26.468Z · job · AaKJ6gEtxaliKM4HeQhD · cleanup · deleted the local branch night/AaKJ6gEtxaliKM4HeQhD
+2026-12-21T17:34:41.999Z · job · AaKJ6gAsxaliKM4HeQgN · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\167 on night/AaKJ6gAsxaliKM4HeQgN, base 08b5fe7b77
+2026-12-21T17:34:42.026Z · job · AaKJ6gAsxaliKM4HeQgN · FIXING · fix attempt 1 started
+2026-12-21T17:34:42.302Z · tirion · AaKJ6gAsxaliKM4HeQgN · start · tirion fix-AaKJ6gAsxaliKM4HeQgN-a1 started
+2026-12-21T17:35:19.454Z · job · AaKJ6gDcxaliKM4HeQgn · GATE_PASSED · PR #56: ci passed, the gate is OK, no new issues
+2026-12-21T17:35:26.697Z · job · AaKJ6gDcxaliKM4HeQgn · MERGED · PR #56 https://github.com/PranavAga/prl-citizen-frontend/pull/56 merged (squash); merge commit 1145f55122
+2026-12-21T17:35:27.855Z · job · AaKJ6gDcxaliKM4HeQgn · cleanup · deleted night/AaKJ6gDcxaliKM4HeQgn on origin
+2026-12-21T17:35:29.268Z · job · AaKJ6gDcxaliKM4HeQgn · cleanup · deleted the local branch night/AaKJ6gDcxaliKM4HeQgn
+2026-12-21T17:35:56.797Z · job · AaKJwvnD0ocfwyPNllPc · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\168 on night/AaKJwvnD0ocfwyPNllPc, base 1145f55122
+2026-12-21T17:36:03.199Z · tirion · AaKJ6gAsxaliKM4HeQgN · exit · tirion fix-AaKJ6gAsxaliKM4HeQgN-a1: exit 0 in 81 s, 2 model requests, 1 tool calls, 17842 in / 269 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:36:03.506Z · job · AaKJ6gAsxaliKM4HeQgN · FIXED · fix attempt 1 finished
+2026-12-21T17:36:03.672Z · gatekeeper · AaKJ6gAsxaliKM4HeQgN · check · scope failed after scope 159 ms
+2026-12-21T17:36:03.681Z · job · AaKJ6gAsxaliKM4HeQgN · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T17:36:03.687Z · job · AaKJ6gAsxaliKM4HeQgN · FIXING · fix attempt 2 started
+2026-12-21T17:36:03.982Z · tirion · AaKJ6gAsxaliKM4HeQgN · start · tirion fix-AaKJ6gAsxaliKM4HeQgN-a2 started
+2026-12-21T17:37:54.521Z · crew · - · heartbeat · alive
+2026-12-21T17:39:21.842Z · tirion · AaKJ6gAsxaliKM4HeQgN · exit · tirion fix-AaKJ6gAsxaliKM4HeQgN-a2: exit 0 in 198 s, 5 model requests, 4 tool calls, 49032 in / 900 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:39:22.185Z · job · AaKJ6gAsxaliKM4HeQgN · FIXED · fix attempt 2 finished
+2026-12-21T17:39:22.504Z · gatekeeper · AaKJ6gAsxaliKM4HeQgN · check · whitespace failed after scope 177 ms, size 66 ms, whitespace 66 ms
+2026-12-21T17:39:22.591Z · job · AaKJ6gAsxaliKM4HeQgN · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gAsxaliKM4HeQgN-a2.diff
+2026-12-21T17:39:23.538Z · job · AaKJ6gAsxaliKM4HeQgN · cleanup · deleted the local branch night/AaKJ6gAsxaliKM4HeQgN
+2026-12-21T17:39:23.545Z · job · AaKJ6gAsxaliKM4HeQgN · ABANDONED · whitespace failed: the change differs from the Fixer's own, beyond whitespace (prettier or something else edited it)
+2026-12-21T17:39:23.552Z · job · AaKJwvnD0ocfwyPNllPc · FIXING · fix attempt 1 started
+2026-12-21T17:39:24.230Z · tirion · AaKJwvnD0ocfwyPNllPc · start · tirion fix-AaKJwvnD0ocfwyPNllPc-a1 started
+2026-12-21T17:39:46.577Z · job · AaKJ6f9axaliKM4HeQfi · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\169 on night/AaKJ6f9axaliKM4HeQfi, base 1145f55122
+2026-12-21T17:40:54.434Z · tirion · AaKJwvnD0ocfwyPNllPc · exit · tirion fix-AaKJwvnD0ocfwyPNllPc-a1: exit 0 in 90 s, 3 model requests, 2 tool calls, 27914 in / 293 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:40:54.951Z · job · AaKJwvnD0ocfwyPNllPc · FIXED · fix attempt 1 finished
+2026-12-21T17:42:56.798Z · crew · - · heartbeat · alive
+2026-12-21T17:46:40.235Z · gatekeeper · AaKJwvnD0ocfwyPNllPc · check · attempt 1: every check passed after scope 169 ms, size 60 ms, whitespace 60 ms, eslint 8268 ms, tsc 8306 ms, jest 320940 ms, counts 7466 ms, line 3 ms
+2026-12-21T17:46:58.581Z · skeptic · AaKJwvnD0ocfwyPNllPc · allow · allow: The diff only replaces the global parseInt with Number.parseInt while preserving all arguments, which does not alter program behavior. (15662 ms)
+2026-12-21T17:47:00.611Z · job · AaKJwvnD0ocfwyPNllPc · TESTED · local checks passed (scope 169 ms, size 60 ms, whitespace 60 ms, eslint 8268 ms, tsc 8306 ms, jest 320940 ms, counts 7466 ms, line 3 ms); committed 58450cb2bd
+2026-12-21T17:47:00.616Z · job · AaKJwvnD0ocfwyPNllPc · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt with Number.parseInt while preserving all arguments, which does not alter program behavior.)
+2026-12-21T17:47:00.623Z · job · AaKJ6f9axaliKM4HeQfi · FIXING · fix attempt 1 started
+2026-12-21T17:47:01.270Z · tirion · AaKJ6f9axaliKM4HeQfi · start · tirion fix-AaKJ6f9axaliKM4HeQfi-a1 started
+2026-12-21T17:47:07.220Z · job · AaKJwvnD0ocfwyPNllPc · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPc: origin nothing -> 58450cb2bd
+2026-12-21T17:47:12.796Z · job · AaKJwvnD0ocfwyPNllPc · PR_OPEN · opened PR #57 https://github.com/PranavAga/prl-citizen-frontend/pull/57
+2026-12-21T17:47:12.861Z · job · AaKJwvnD0ocfwyPNllPc · SONAR_PENDING · waiting for CI and SonarQube on PR #57 at 58450cb2bd
+2026-12-21T17:47:15.524Z · sonar · AaKJwvnD0ocfwyPNllPc · waiting · PR #57: ci missing
+2026-12-21T17:47:23.756Z · sonar · AaKJwvnD0ocfwyPNllPc · waiting · PR #57: ci pending
+2026-12-21T17:47:54.429Z · scout · - · rescan · rescan due
+2026-12-21T17:47:54.539Z · crew · - · heartbeat · alive
+2026-12-21T17:48:24.190Z · scout · AaKJ6gEtxaliKM4HeQhE · triage · SAFE in 27404 ms, 23 output tokens: SAFE
+2026-12-21T17:48:39.014Z · tirion · AaKJ6f9axaliKM4HeQfi · exit · tirion fix-AaKJ6f9axaliKM4HeQfi-a1: exit 0 in 98 s, 3 model requests, 2 tool calls, 27849 in / 296 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:48:39.338Z · job · AaKJ6f9axaliKM4HeQfi · FIXED · fix attempt 1 finished
+2026-12-21T17:48:39.731Z · gatekeeper · AaKJ6f9axaliKM4HeQfi · check · whitespace failed after scope 211 ms, size 76 ms, whitespace 97 ms
+2026-12-21T17:48:39.741Z · job · AaKJ6f9axaliKM4HeQfi · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T17:48:39.750Z · job · AaKJ6f9axaliKM4HeQfi · FIXING · fix attempt 2 started
+2026-12-21T17:48:40.274Z · tirion · AaKJ6f9axaliKM4HeQfi · start · tirion fix-AaKJ6f9axaliKM4HeQfi-a2 started
+2026-12-21T17:48:49.589Z · scout · AaKJ6gDcxaliKM4HeQgo · triage · SAFE in 25292 ms, 54 output tokens: The fix is a simple substitution of string concatenation with a template literal for an expression involving only static and variable strings, with no behavior change.
+2026-12-21T17:49:33.301Z · scout · AaKJ6gAsxaliKM4HeQgO · triage · SAFE in 43622 ms, 53 output tokens: The unnecessary 'else' block is removed and the code is restructured by replacing it with an early return to preserve behavior.
+2026-12-21T17:49:34.437Z · scout · - · scan · scan done: seen 221, queued 3, recovered 0, skipped none, deferred already-attempted=123 file-busy=67 queue-full=28, 3 triage call(s) in 96.3 s
+2026-12-21T17:51:51.977Z · job · AaKJwvnD0ocfwyPNllPc · GATE_PASSED · PR #57: ci passed, the gate is OK, no new issues
+2026-12-21T17:51:58.023Z · job · AaKJwvnD0ocfwyPNllPc · MERGED · PR #57 https://github.com/PranavAga/prl-citizen-frontend/pull/57 merged (squash); merge commit 78c154aa7c
+2026-12-21T17:51:59.132Z · job · AaKJwvnD0ocfwyPNllPc · cleanup · deleted night/AaKJwvnD0ocfwyPNllPc on origin
+2026-12-21T17:52:00.371Z · job · AaKJwvnD0ocfwyPNllPc · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPc
+2026-12-21T17:52:32.539Z · job · AaKJ6f5lxaliKM4HeQfB · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\171 on night/AaKJ6f5lxaliKM4HeQfB, base 78c154aa7c
+2026-12-21T17:52:54.540Z · crew · - · heartbeat · alive
+2026-12-21T17:53:04.512Z · master · - · green · master green at 1145f55122: 6 merge(s) verified, 6 issue(s) closed
+2026-12-21T17:54:22.678Z · tirion · AaKJ6f9axaliKM4HeQfi · exit · tirion fix-AaKJ6f9axaliKM4HeQfi-a2: exit 1 in 342 s, 8 model requests, 8 tool calls, 81785 in / 1553 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:54:22.679Z · gatekeeper · AaKJ6f9axaliKM4HeQfi · check · attempt 2 not checked: tirion exited with code 1
+2026-12-21T17:54:22.747Z · job · AaKJ6f9axaliKM4HeQfi · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6f9axaliKM4HeQfi-a2.diff
+2026-12-21T17:54:24.067Z · job · AaKJ6f9axaliKM4HeQfi · cleanup · deleted the local branch night/AaKJ6f9axaliKM4HeQfi
+2026-12-21T17:54:24.074Z · job · AaKJ6f9axaliKM4HeQfi · ABANDONED · tirion exited with code 1
+2026-12-21T17:54:24.079Z · job · AaKJ6f5lxaliKM4HeQfB · FIXING · fix attempt 1 started
+2026-12-21T17:54:24.536Z · tirion · AaKJ6f5lxaliKM4HeQfB · start · tirion fix-AaKJ6f5lxaliKM4HeQfB-a1 started
+2026-12-21T17:54:48.619Z · job · AaKJ6gEtxaliKM4HeQhE · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\172 on night/AaKJ6gEtxaliKM4HeQhE, base 78c154aa7c
+2026-12-21T17:56:06.577Z · tirion · AaKJ6f5lxaliKM4HeQfB · exit · tirion fix-AaKJ6f5lxaliKM4HeQfB-a1: exit 0 in 102 s, 3 model requests, 2 tool calls, 27732 in / 364 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T17:56:06.880Z · job · AaKJ6f5lxaliKM4HeQfB · FIXED · fix attempt 1 finished
+2026-12-21T17:57:57.730Z · crew · - · heartbeat · alive
+2026-12-21T17:58:31.761Z · gatekeeper · AaKJ6f5lxaliKM4HeQfB · check · attempt 1: every check passed after scope 212 ms, size 81 ms, whitespace 75 ms, eslint 6871 ms, tsc 7861 ms, jest 105997 ms, counts 23775 ms, line 0 ms
+2026-12-21T17:58:46.309Z · skeptic · AaKJ6f5lxaliKM4HeQfB · allow · allow: The diff only removes the unnecessary else block and reorders lines without changing control flow logic. (12023 ms)
+2026-12-21T17:58:47.297Z · job · AaKJ6f5lxaliKM4HeQfB · TESTED · local checks passed (scope 212 ms, size 81 ms, whitespace 75 ms, eslint 6871 ms, tsc 7861 ms, jest 105997 ms, counts 23775 ms, line 0 ms); committed e496cac583
+2026-12-21T17:58:47.302Z · job · AaKJ6f5lxaliKM4HeQfB · REVIEWED · the Skeptic found no behaviour change (The diff only removes the unnecessary else block and reorders lines without changing control flow logic.)
+2026-12-21T17:58:47.311Z · job · AaKJ6gEtxaliKM4HeQhE · FIXING · fix attempt 1 started
+2026-12-21T17:58:49.334Z · tirion · AaKJ6gEtxaliKM4HeQhE · start · tirion fix-AaKJ6gEtxaliKM4HeQhE-a1 started
+2026-12-21T17:58:53.540Z · job · AaKJ6f5lxaliKM4HeQfB · PUSHED · pushed night/AaKJ6f5lxaliKM4HeQfB: origin nothing -> e496cac583
+2026-12-21T17:59:00.044Z · job · AaKJ6f5lxaliKM4HeQfB · PR_OPEN · opened PR #58 https://github.com/PranavAga/prl-citizen-frontend/pull/58
+2026-12-21T17:59:00.470Z · job · AaKJ6f5lxaliKM4HeQfB · SONAR_PENDING · waiting for CI and SonarQube on PR #58 at e496cac583
+2026-12-21T17:59:03.568Z · sonar · AaKJ6f5lxaliKM4HeQfB · waiting · PR #58: ci pending
+2026-12-21T18:00:53.016Z · tirion · AaKJ6gEtxaliKM4HeQhE · exit · tirion fix-AaKJ6gEtxaliKM4HeQhE-a1: exit 0 in 124 s, 4 model requests, 3 tool calls, 37017 in / 417 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:00:53.228Z · fixer · AaKJ6gEtxaliKM4HeQhE · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/app/case/CosApiClient.ts: SyntaxError: Property assignment expected. (352:55))
+2026-12-21T18:00:53.235Z · job · AaKJ6gEtxaliKM4HeQhE · FIXED · fix attempt 1 finished
+2026-12-21T18:00:59.212Z · gatekeeper · AaKJ6gEtxaliKM4HeQhE · check · eslint failed after scope 141 ms, size 54 ms, whitespace 53 ms, eslint 5724 ms
+2026-12-21T18:00:59.220Z · job · AaKJ6gEtxaliKM4HeQhE · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T18:00:59.227Z · job · AaKJ6gEtxaliKM4HeQhE · FIXING · fix attempt 2 started
+2026-12-21T18:00:59.497Z · tirion · AaKJ6gEtxaliKM4HeQhE · start · tirion fix-AaKJ6gEtxaliKM4HeQhE-a2 started
+2026-12-21T18:02:04.298Z · tirion · AaKJ6gEtxaliKM4HeQhE · exit · tirion fix-AaKJ6gEtxaliKM4HeQhE-a2: exit 0 in 65 s, 3 model requests, 2 tool calls, 27556 in / 202 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:02:04.604Z · job · AaKJ6gEtxaliKM4HeQhE · FIXED · fix attempt 2 finished
+2026-12-21T18:02:43.375Z · job · AaKJ6f5lxaliKM4HeQfB · GATE_PASSED · PR #58: ci passed, the gate is OK, no new issues
+2026-12-21T18:02:54.436Z · scout · - · rescan · rescan due
+2026-12-21T18:02:56.765Z · crew · - · heartbeat · alive
+2026-12-21T18:03:01.604Z · job · AaKJ6f5lxaliKM4HeQfB · MERGED · PR #58 https://github.com/PranavAga/prl-citizen-frontend/pull/58 merged (squash); merge commit 0b064f4335
+2026-12-21T18:03:09.654Z · job · AaKJ6f5lxaliKM4HeQfB · cleanup · deleted night/AaKJ6f5lxaliKM4HeQfB on origin
+2026-12-21T18:04:12.899Z · scout · AaKJwvnD0ocfwyPNllPd · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-21T18:04:54.444Z · job · AaKJ6f5lxaliKM4HeQfB · cleanup · could not remove the worktree: git worktree remove --force C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\171: timed out after 60000 ms
+2026-12-21T18:04:56.728Z · job · AaKJ6f5lxaliKM4HeQfB · cleanup · deleted the local branch night/AaKJ6f5lxaliKM4HeQfB
+2026-12-21T18:05:21.365Z · scout · AaKJ6f9axaliKM4HeQfj · triage · SAFE in 67755 ms, 61 output tokens: The else block follows a return statement inside the map callback, so its body can be lifted to an arrow function shorthand without changing behavior, which is exactly this rule's textbook fix.
+2026-12-21T18:05:56.497Z · gatekeeper · AaKJ6gEtxaliKM4HeQhE · check · attempt 2: every check passed after scope 147 ms, size 59 ms, whitespace 56 ms, eslint 5913 ms, tsc 7583 ms, jest 206163 ms, counts 11962 ms, line 0 ms
+2026-12-21T18:06:10.670Z · scout · AaKJ6f46xaliKM4HeQe6 · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "The rule disallows unnecessary 'else' blocks after 'return' statements, but the code here contains an 'else if' chain, not a simple 'if ... else'. Refactoring this to re
+2026-12-21T18:06:16.478Z · job · AaKJ6gDcxaliKM4HeQgo · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\173 on night/AaKJ6gDcxaliKM4HeQgo, base 0b064f4335
+2026-12-21T18:06:18.227Z · skeptic · AaKJ6gEtxaliKM4HeQhE · allow · allow: The diff replaces a string concatenation with a template literal that produces the identical string value and function. (7557 ms)
+2026-12-21T18:06:18.731Z · job · AaKJ6gEtxaliKM4HeQhE · TESTED · local checks passed (scope 147 ms, size 59 ms, whitespace 56 ms, eslint 5913 ms, tsc 7583 ms, jest 206163 ms, counts 11962 ms, line 0 ms); committed d7dba87b1c
+2026-12-21T18:06:18.738Z · job · AaKJ6gEtxaliKM4HeQhE · REVIEWED · the Skeptic found no behaviour change (The diff replaces a string concatenation with a template literal that produces the identical string value and function.)
+2026-12-21T18:06:18.752Z · job · AaKJ6gDcxaliKM4HeQgo · FIXING · fix attempt 1 started
+2026-12-21T18:06:19.279Z · tirion · AaKJ6gDcxaliKM4HeQgo · start · tirion fix-AaKJ6gDcxaliKM4HeQgo-a1 started
+2026-12-21T18:06:23.525Z · job · AaKJ6gEtxaliKM4HeQhE · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhE: origin nothing -> d7dba87b1c
+2026-12-21T18:06:30.155Z · job · AaKJ6gEtxaliKM4HeQhE · PR_OPEN · opened PR #59 https://github.com/PranavAga/prl-citizen-frontend/pull/59
+2026-12-21T18:06:30.253Z · job · AaKJ6gEtxaliKM4HeQhE · SONAR_PENDING · waiting for CI and SonarQube on PR #59 at d7dba87b1c
+2026-12-21T18:06:32.926Z · sonar · AaKJ6gEtxaliKM4HeQhE · waiting · PR #59: ci pending
+2026-12-21T18:06:37.924Z · scout · AaKJ6f46xaliKM4HeQe7 · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "The fix would add code outside the issue by changing the control flow structure beyond just removing an else block. Since all paths return, the 'else' could be removed wit
+2026-12-21T18:07:28.073Z · scout · AaKJ6f46xaliKM4HeQe8 · triage · SAFE in 50127 ms, 54 output tokens: The 'else' block is unreachable after the preceding 'return' statement; removing it and its braces results in the same behavior without changing logic.
+2026-12-21T18:07:29.326Z · scout · - · scan · scan done: seen 215, queued 3, recovered 0, skipped triage-invalid=2, deferred already-attempted=120 file-busy=65 queue-full=25, 4 triage call(s) in 193.1 s
+2026-12-21T18:07:56.777Z · crew · - · heartbeat · alive
+2026-12-21T18:07:59.300Z · tirion · AaKJ6gDcxaliKM4HeQgo · exit · tirion fix-AaKJ6gDcxaliKM4HeQgo-a1: exit 0 in 100 s, 3 model requests, 2 tool calls, 27136 in / 229 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:07:59.543Z · job · AaKJ6gDcxaliKM4HeQgo · FIXED · fix attempt 1 finished
+2026-12-21T18:08:37.294Z · gatekeeper · AaKJ6gDcxaliKM4HeQgo · check · attempt 1: every check passed after scope 143 ms, size 57 ms, whitespace 54 ms, eslint 6377 ms, tsc 7704 ms, jest 18104 ms, counts 5306 ms, line 0 ms
+2026-12-21T18:08:44.153Z · skeptic · AaKJ6gDcxaliKM4HeQgo · allow · allow: The diff replaces the string concatenation operator with a template literal that produces an identical runtime string value. (6802 ms)
+2026-12-21T18:08:44.490Z · job · AaKJ6gDcxaliKM4HeQgo · TESTED · local checks passed (scope 143 ms, size 57 ms, whitespace 54 ms, eslint 6377 ms, tsc 7704 ms, jest 18104 ms, counts 5306 ms, line 0 ms); committed fd689fa420
+2026-12-21T18:08:44.498Z · job · AaKJ6gDcxaliKM4HeQgo · REVIEWED · the Skeptic found no behaviour change (The diff replaces the string concatenation operator with a template literal that produces an identical runtime string value.)
+2026-12-21T18:08:47.991Z · job · AaKJ6gDcxaliKM4HeQgo · PUSHED · pushed night/AaKJ6gDcxaliKM4HeQgo: origin nothing -> fd689fa420
+2026-12-21T18:08:52.647Z · job · AaKJ6gDcxaliKM4HeQgo · PR_OPEN · opened PR #60 https://github.com/PranavAga/prl-citizen-frontend/pull/60
+2026-12-21T18:08:52.709Z · job · AaKJ6gDcxaliKM4HeQgo · SONAR_PENDING · waiting for CI and SonarQube on PR #60 at fd689fa420
+2026-12-21T18:08:54.963Z · sonar · AaKJ6gDcxaliKM4HeQgo · waiting · PR #60: ci missing
+2026-12-21T18:09:02.021Z · sonar · AaKJ6gDcxaliKM4HeQgo · waiting · PR #60: ci pending
+2026-12-21T18:11:10.229Z · job · AaKJ6gEtxaliKM4HeQhE · GATE_PASSED · PR #59: ci passed, the gate is OK, no new issues
+2026-12-21T18:11:16.930Z · job · AaKJ6gEtxaliKM4HeQhE · MERGED · PR #59 https://github.com/PranavAga/prl-citizen-frontend/pull/59 merged (squash); merge commit 641e9d801a
+2026-12-21T18:11:18.131Z · job · AaKJ6gEtxaliKM4HeQhE · cleanup · deleted night/AaKJ6gEtxaliKM4HeQhE on origin
+2026-12-21T18:11:18.912Z · job · AaKJ6gEtxaliKM4HeQhE · cleanup · deleted the local branch night/AaKJ6gEtxaliKM4HeQhE
+2026-12-21T18:11:35.874Z · job · AaKJ6gAsxaliKM4HeQgO · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\174 on night/AaKJ6gAsxaliKM4HeQgO, base 641e9d801a
+2026-12-21T18:11:35.891Z · job · AaKJ6gAsxaliKM4HeQgO · FIXING · fix attempt 1 started
+2026-12-21T18:11:36.217Z · tirion · AaKJ6gAsxaliKM4HeQgO · start · tirion fix-AaKJ6gAsxaliKM4HeQgO-a1 started
+2026-12-21T18:12:23.818Z · job · AaKJ6gDcxaliKM4HeQgo · GATE_PASSED · PR #60: ci passed, the gate is OK, no new issues
+2026-12-21T18:12:30.384Z · job · AaKJ6gDcxaliKM4HeQgo · MERGED · PR #60 https://github.com/PranavAga/prl-citizen-frontend/pull/60 merged (squash); merge commit 04cf158dad
+2026-12-21T18:12:31.569Z · job · AaKJ6gDcxaliKM4HeQgo · cleanup · deleted night/AaKJ6gDcxaliKM4HeQgo on origin
+2026-12-21T18:12:32.922Z · job · AaKJ6gDcxaliKM4HeQgo · cleanup · deleted the local branch night/AaKJ6gDcxaliKM4HeQgo
+2026-12-21T18:12:55.145Z · tirion · AaKJ6gAsxaliKM4HeQgO · exit · tirion fix-AaKJ6gAsxaliKM4HeQgO-a1: exit 0 in 79 s, 3 model requests, 2 tool calls, 28082 in / 230 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:12:55.484Z · job · AaKJ6gAsxaliKM4HeQgO · FIXED · fix attempt 1 finished
+2026-12-21T18:12:56.788Z · crew · - · heartbeat · alive
+2026-12-21T18:12:57.391Z · job · AaKJwvnD0ocfwyPNllPd · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\175 on night/AaKJwvnD0ocfwyPNllPd, base 04cf158dad
+2026-12-21T18:16:49.386Z · gatekeeper · AaKJ6gAsxaliKM4HeQgO · check · attempt 1: every check passed after scope 171 ms, size 63 ms, whitespace 61 ms, eslint 6431 ms, tsc 8077 ms, jest 211794 ms, counts 7295 ms, line 0 ms
+2026-12-21T18:17:04.691Z · skeptic · AaKJ6gAsxaliKM4HeQgO · allow · allow: The diff only removes the unnecessary 'else' keyword and adjusts indentation without changing program logic. (12889 ms)
+2026-12-21T18:17:06.880Z · job · AaKJ6gAsxaliKM4HeQgO · TESTED · local checks passed (scope 171 ms, size 63 ms, whitespace 61 ms, eslint 6431 ms, tsc 8077 ms, jest 211794 ms, counts 7295 ms, line 0 ms); committed 0dcca09fa1
+2026-12-21T18:17:06.887Z · job · AaKJ6gAsxaliKM4HeQgO · REVIEWED · the Skeptic found no behaviour change (The diff only removes the unnecessary 'else' keyword and adjusts indentation without changing program logic.)
+2026-12-21T18:17:06.896Z · job · AaKJwvnD0ocfwyPNllPd · FIXING · fix attempt 1 started
+2026-12-21T18:17:09.126Z · tirion · AaKJwvnD0ocfwyPNllPd · start · tirion fix-AaKJwvnD0ocfwyPNllPd-a1 started
+2026-12-21T18:17:12.802Z · job · AaKJ6gAsxaliKM4HeQgO · PUSHED · pushed night/AaKJ6gAsxaliKM4HeQgO: origin nothing -> 0dcca09fa1
+2026-12-21T18:17:19.705Z · job · AaKJ6gAsxaliKM4HeQgO · PR_OPEN · opened PR #61 https://github.com/PranavAga/prl-citizen-frontend/pull/61
+2026-12-21T18:17:20.037Z · job · AaKJ6gAsxaliKM4HeQgO · SONAR_PENDING · waiting for CI and SonarQube on PR #61 at 0dcca09fa1
+2026-12-21T18:17:24.252Z · sonar · AaKJ6gAsxaliKM4HeQgO · waiting · PR #61: ci pending
+2026-12-21T18:17:54.440Z · scout · - · rescan · rescan due
+2026-12-21T18:17:56.796Z · crew · - · heartbeat · alive
+2026-12-21T18:18:15.932Z · scout · AaKJ6gEtxaliKM4HeQhF · triage · SAFE in 19520 ms, 46 output tokens: Replaced the string concatenation with a template literal, which changes only formatting and has no behavioral impact.
+2026-12-21T18:18:52.103Z · scout · AaKJ6f7-xaliKM4HeQfW · triage · SAFE in 36076 ms, 48 output tokens: The fix removes the unnecessary else block and indents its content directly under the if, which is a mechanical refactor with no behavior change.
+2026-12-21T18:18:53.022Z · scout · - · scan · scan done: seen 215, queued 2, recovered 0, skipped none, deferred already-attempted=125 file-busy=64 queue-full=24, 2 triage call(s) in 55.6 s
+2026-12-21T18:19:00.937Z · tirion · AaKJwvnD0ocfwyPNllPd · exit · tirion fix-AaKJwvnD0ocfwyPNllPd-a1: exit 0 in 112 s, 3 model requests, 2 tool calls, 27749 in / 261 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:19:01.375Z · job · AaKJwvnD0ocfwyPNllPd · FIXED · fix attempt 1 finished
+2026-12-21T18:21:09.583Z · sonar · AaKJ6gAsxaliKM4HeQgO · waiting · PR #61: poll failed: gh pr checks 61 --repo PranavAga/prl-citizen-frontend --json name,state,bucket,workflow: output is not JSON (exit 1): Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+2026-12-21T18:22:13.092Z · job · AaKJ6gAsxaliKM4HeQgO · GATE_PASSED · PR #61: ci passed, the gate is OK, no new issues
+2026-12-21T18:22:21.867Z · job · AaKJ6gAsxaliKM4HeQgO · MERGED · PR #61 https://github.com/PranavAga/prl-citizen-frontend/pull/61 merged (squash); merge commit ce995e3d0e
+2026-12-21T18:22:23.554Z · job · AaKJ6gAsxaliKM4HeQgO · cleanup · deleted night/AaKJ6gAsxaliKM4HeQgO on origin
+2026-12-21T18:22:26.973Z · gatekeeper · AaKJwvnD0ocfwyPNllPd · check · attempt 1: every check passed after scope 140 ms, size 55 ms, whitespace 53 ms, eslint 6632 ms, tsc 7237 ms, jest 175396 ms, counts 16075 ms, line 1 ms
+2026-12-21T18:22:30.354Z · job · AaKJ6gAsxaliKM4HeQgO · cleanup · deleted the local branch night/AaKJ6gAsxaliKM4HeQgO
+2026-12-21T18:22:40.604Z · skeptic · AaKJwvnD0ocfwyPNllPd · allow · allow: The diff only replaces the global parseInt with Number.parseInt without altering any arguments or logic. (13111 ms)
+2026-12-21T18:22:41.191Z · job · AaKJwvnD0ocfwyPNllPd · TESTED · local checks passed (scope 140 ms, size 55 ms, whitespace 53 ms, eslint 6632 ms, tsc 7237 ms, jest 175396 ms, counts 16075 ms, line 1 ms); committed 3b27a7942a
+2026-12-21T18:22:41.197Z · job · AaKJwvnD0ocfwyPNllPd · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt with Number.parseInt without altering any arguments or logic.)
+2026-12-21T18:22:45.771Z · job · AaKJwvnD0ocfwyPNllPd · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPd: origin nothing -> 3b27a7942a
+2026-12-21T18:22:51.065Z · job · AaKJwvnD0ocfwyPNllPd · PR_OPEN · opened PR #62 https://github.com/PranavAga/prl-citizen-frontend/pull/62
+2026-12-21T18:22:51.359Z · job · AaKJwvnD0ocfwyPNllPd · SONAR_PENDING · waiting for CI and SonarQube on PR #62 at 3b27a7942a
+2026-12-21T18:22:53.564Z · sonar · AaKJwvnD0ocfwyPNllPd · waiting · PR #62: ci pending
+2026-12-21T18:22:56.804Z · crew · - · heartbeat · alive
+2026-12-21T18:22:59.733Z · job · AaKJ6f9axaliKM4HeQfj · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\176 on night/AaKJ6f9axaliKM4HeQfj, base ce995e3d0e
+2026-12-21T18:22:59.754Z · job · AaKJ6f9axaliKM4HeQfj · FIXING · fix attempt 1 started
+2026-12-21T18:23:00.387Z · tirion · AaKJ6f9axaliKM4HeQfj · start · tirion fix-AaKJ6f9axaliKM4HeQfj-a1 started
+2026-12-21T18:24:40.259Z · tirion · AaKJ6f9axaliKM4HeQfj · exit · tirion fix-AaKJ6f9axaliKM4HeQfj-a1: exit 0 in 100 s, 3 model requests, 2 tool calls, 27736 in / 284 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:24:40.516Z · job · AaKJ6f9axaliKM4HeQfj · FIXED · fix attempt 1 finished
+2026-12-21T18:27:54.426Z · gatekeeper · AaKJ6f9axaliKM4HeQfj · check · attempt 1: every check passed after scope 141 ms, size 54 ms, whitespace 52 ms, eslint 6229 ms, tsc 7178 ms, jest 163104 ms, counts 17142 ms, line 0 ms
+2026-12-21T18:27:56.815Z · crew · - · heartbeat · alive
+2026-12-21T18:28:00.022Z · job · AaKJwvnD0ocfwyPNllPd · GATE_PASSED · PR #62: ci passed, the gate is OK, no new issues
+2026-12-21T18:28:06.005Z · job · AaKJwvnD0ocfwyPNllPd · MERGED · PR #62 https://github.com/PranavAga/prl-citizen-frontend/pull/62 merged (squash); merge commit 8526bc5f64
+2026-12-21T18:28:07.533Z · job · AaKJwvnD0ocfwyPNllPd · cleanup · deleted night/AaKJwvnD0ocfwyPNllPd on origin
+2026-12-21T18:28:10.062Z · job · AaKJwvnD0ocfwyPNllPd · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPd
+2026-12-21T18:28:13.865Z · skeptic · AaKJ6f9axaliKM4HeQfj · allow · allow: The diff removes the unnecessary 'else' block as described by the fix, which does not change program logic since the 'if' condition guarantees a return statement has already been reached. (16377 ms)
+2026-12-21T18:28:14.373Z · job · AaKJ6f9axaliKM4HeQfj · TESTED · local checks passed (scope 141 ms, size 54 ms, whitespace 52 ms, eslint 6229 ms, tsc 7178 ms, jest 163104 ms, counts 17142 ms, line 0 ms); committed 9ff32bda32
+2026-12-21T18:28:14.378Z · job · AaKJ6f9axaliKM4HeQfj · REVIEWED · the Skeptic found no behaviour change (The diff removes the unnecessary 'else' block as described by the fix, which does not change program logic since the 'if' condition guarantees a return statement has already been reached.)
+2026-12-21T18:28:18.666Z · job · AaKJ6f9axaliKM4HeQfj · PUSHED · pushed night/AaKJ6f9axaliKM4HeQfj: origin nothing -> 9ff32bda32
+2026-12-21T18:28:22.958Z · job · AaKJ6f9axaliKM4HeQfj · PR_OPEN · opened PR #63 https://github.com/PranavAga/prl-citizen-frontend/pull/63
+2026-12-21T18:28:23.023Z · job · AaKJ6f9axaliKM4HeQfj · SONAR_PENDING · waiting for CI and SonarQube on PR #63 at 9ff32bda32
+2026-12-21T18:28:25.142Z · sonar · AaKJ6f9axaliKM4HeQfj · waiting · PR #63: ci missing
+2026-12-21T18:28:30.316Z · job · AaKJ6f46xaliKM4HeQe8 · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\179 on night/AaKJ6f46xaliKM4HeQe8, base 8526bc5f64
+2026-12-21T18:28:30.334Z · job · AaKJ6f46xaliKM4HeQe8 · FIXING · fix attempt 1 started
+2026-12-21T18:28:30.759Z · tirion · AaKJ6f46xaliKM4HeQe8 · start · tirion fix-AaKJ6f46xaliKM4HeQe8-a1 started
+2026-12-21T18:28:32.327Z · sonar · AaKJ6f9axaliKM4HeQfj · waiting · PR #63: ci pending
+2026-12-21T18:30:03.504Z · tirion · AaKJ6f46xaliKM4HeQe8 · exit · tirion fix-AaKJ6f46xaliKM4HeQe8-a1: exit 0 in 93 s, 4 model requests, 3 tool calls, 37561 in / 341 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:30:03.834Z · job · AaKJ6f46xaliKM4HeQe8 · FIXED · fix attempt 1 finished
+2026-12-21T18:31:33.461Z · sonar · AaKJ6f9axaliKM4HeQfj · waiting · PR #63: poll failed: gh pr checks 63 --repo PranavAga/prl-citizen-frontend --json name,state,bucket,workflow: output is not JSON (exit 1): Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+2026-12-21T18:32:40.643Z · job · AaKJ6f9axaliKM4HeQfj · GATE_PASSED · PR #63: ci passed, the gate is OK, no new issues
+2026-12-21T18:32:41.655Z · gatekeeper · AaKJ6f46xaliKM4HeQe8 · check · attempt 1: every check passed after scope 140 ms, size 53 ms, whitespace 51 ms, eslint 6009 ms, tsc 7255 ms, jest 136818 ms, counts 7443 ms, line 0 ms
+2026-12-21T18:32:49.531Z · job · AaKJ6f9axaliKM4HeQfj · MERGED · PR #63 https://github.com/PranavAga/prl-citizen-frontend/pull/63 merged (squash); merge commit c2fe5e0b71
+2026-12-21T18:32:50.781Z · job · AaKJ6f9axaliKM4HeQfj · cleanup · deleted night/AaKJ6f9axaliKM4HeQfj on origin
+2026-12-21T18:32:54.451Z · scout · - · rescan · rescan due
+2026-12-21T18:32:55.491Z · skeptic · AaKJ6f46xaliKM4HeQe8 · allow · allow: The diff removes an unreachable else block and moves the existing return statement out of it without changing execution flow. (11339 ms)
+2026-12-21T18:32:56.268Z · job · AaKJ6f46xaliKM4HeQe8 · TESTED · local checks passed (scope 140 ms, size 53 ms, whitespace 51 ms, eslint 6009 ms, tsc 7255 ms, jest 136818 ms, counts 7443 ms, line 0 ms); committed 391d0c27f9
+2026-12-21T18:32:56.275Z · job · AaKJ6f46xaliKM4HeQe8 · REVIEWED · the Skeptic found no behaviour change (The diff removes an unreachable else block and moves the existing return statement out of it without changing execution flow.)
+2026-12-21T18:32:56.483Z · job · AaKJ6f9axaliKM4HeQfj · cleanup · deleted the local branch night/AaKJ6f9axaliKM4HeQfj
+2026-12-21T18:32:56.819Z · crew · - · heartbeat · alive
+2026-12-21T18:32:57.736Z · scout · AaKJwvnD0ocfwyPNllPe · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-21T18:33:00.763Z · job · AaKJ6f46xaliKM4HeQe8 · PUSHED · pushed night/AaKJ6f46xaliKM4HeQe8: origin nothing -> 391d0c27f9
+2026-12-21T18:33:06.077Z · job · AaKJ6f46xaliKM4HeQe8 · PR_OPEN · opened PR #64 https://github.com/PranavAga/prl-citizen-frontend/pull/64
+2026-12-21T18:33:06.164Z · job · AaKJ6f46xaliKM4HeQe8 · SONAR_PENDING · waiting for CI and SonarQube on PR #64 at 391d0c27f9
+2026-12-21T18:33:08.755Z · sonar · AaKJ6f46xaliKM4HeQe8 · waiting · PR #64: ci missing
+2026-12-21T18:33:13.311Z · scout · AaKJ6f6NxaliKM4HeQfK · triage · SKIP in 15262 ms, 63 output tokens: The issue spans multiple statements inside the 'else' block (lines 15-21) which violates the 'no-else-return' rule's requirement for a simple move of the else body out.
+2026-12-21T18:33:16.095Z · sonar · AaKJ6f46xaliKM4HeQe8 · waiting · PR #64: ci pending
+2026-12-21T18:33:25.960Z · scout · AaKJ6f6YxaliKM4HeQfL · triage · SAFE in 12569 ms, 51 output tokens: The 'else' block after a return statement can be safely removed by merging its body into the return expression without changing program behavior.
+2026-12-21T18:33:29.065Z · job · AaKJ6gEtxaliKM4HeQhF · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\180 on night/AaKJ6gEtxaliKM4HeQhF, base c2fe5e0b71
+2026-12-21T18:33:29.214Z · job · AaKJ6gEtxaliKM4HeQhF · FIXING · fix attempt 1 started
+2026-12-21T18:33:30.072Z · tirion · AaKJ6gEtxaliKM4HeQhF · start · tirion fix-AaKJ6gEtxaliKM4HeQhF-a1 started
+2026-12-21T18:33:37.974Z · scout · AaKJ6f6dxaliKM4HeQfO · triage · SAFE in 11833 ms, 56 output tokens: SAFE: The else block simply inverts a return path; removing it and moving the else-body up is a safe mechanical refactoring with no behavior change.
+2026-12-21T18:33:38.759Z · scout · - · scan · scan done: seen 215, queued 3, recovered 0, skipped triage-skip=1, deferred already-attempted=127 file-busy=65 queue-full=19, 3 triage call(s) in 39.7 s
+2026-12-21T18:35:10.121Z · tirion · AaKJ6gEtxaliKM4HeQhF · exit · tirion fix-AaKJ6gEtxaliKM4HeQhF-a1: exit 0 in 100 s, 4 model requests, 3 tool calls, 36854 in / 319 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:35:10.404Z · job · AaKJ6gEtxaliKM4HeQhF · FIXED · fix attempt 1 finished
+2026-12-21T18:37:16.896Z · job · AaKJ6f46xaliKM4HeQe8 · GATE_PASSED · PR #64: ci passed, the gate is OK, no new issues
+2026-12-21T18:37:56.853Z · crew · - · heartbeat · alive
+2026-12-21T18:37:57.318Z · job · AaKJ6f46xaliKM4HeQe8 · MERGED · PR #64 https://github.com/PranavAga/prl-citizen-frontend/pull/64 merged (squash); merge commit 03234d3352
+2026-12-21T18:37:58.621Z · job · AaKJ6f46xaliKM4HeQe8 · cleanup · deleted night/AaKJ6f46xaliKM4HeQe8 on origin
+2026-12-21T18:38:04.760Z · job · AaKJ6f46xaliKM4HeQe8 · cleanup · deleted the local branch night/AaKJ6f46xaliKM4HeQe8
+2026-12-21T18:38:15.028Z · gatekeeper · AaKJ6gEtxaliKM4HeQhF · check · attempt 1: every check passed after scope 146 ms, size 53 ms, whitespace 52 ms, eslint 6136 ms, tsc 7270 ms, jest 150507 ms, counts 20451 ms, line 0 ms
+2026-12-21T18:38:32.081Z · job · AaKJ6f7-xaliKM4HeQfW · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\181 on night/AaKJ6f7-xaliKM4HeQfW, base 03234d3352
+2026-12-21T18:38:33.026Z · skeptic · AaKJ6gEtxaliKM4HeQhF · allow · allow: The diff only replaces the string concatenation with a template literal producing the same result. (17738 ms)
+2026-12-21T18:38:33.414Z · job · AaKJ6gEtxaliKM4HeQhF · TESTED · local checks passed (scope 146 ms, size 53 ms, whitespace 52 ms, eslint 6136 ms, tsc 7270 ms, jest 150507 ms, counts 20451 ms, line 0 ms); committed acee6e46f7
+2026-12-21T18:38:33.421Z · job · AaKJ6gEtxaliKM4HeQhF · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the string concatenation with a template literal producing the same result.)
+2026-12-21T18:38:33.428Z · job · AaKJ6f7-xaliKM4HeQfW · FIXING · fix attempt 1 started
+2026-12-21T18:38:33.946Z · tirion · AaKJ6f7-xaliKM4HeQfW · start · tirion fix-AaKJ6f7-xaliKM4HeQfW-a1 started
+2026-12-21T18:38:37.759Z · job · AaKJ6gEtxaliKM4HeQhF · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhF: origin nothing -> acee6e46f7
+2026-12-21T18:38:44.512Z · job · AaKJ6gEtxaliKM4HeQhF · PR_OPEN · opened PR #65 https://github.com/PranavAga/prl-citizen-frontend/pull/65
+2026-12-21T18:38:44.580Z · job · AaKJ6gEtxaliKM4HeQhF · SONAR_PENDING · waiting for CI and SonarQube on PR #65 at acee6e46f7
+2026-12-21T18:38:46.964Z · sonar · AaKJ6gEtxaliKM4HeQhF · waiting · PR #65: ci pending
+2026-12-21T18:40:36.690Z · tirion · AaKJ6f7-xaliKM4HeQfW · exit · tirion fix-AaKJ6f7-xaliKM4HeQfW-a1: exit 0 in 123 s, 3 model requests, 2 tool calls, 27930 in / 423 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:40:36.884Z · fixer · AaKJ6f7-xaliKM4HeQfW · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/common/otherProceeding/utils.ts: SyntaxError: Declaration or statement expected. (124:1))
+2026-12-21T18:40:36.891Z · job · AaKJ6f7-xaliKM4HeQfW · FIXED · fix attempt 1 finished
+2026-12-21T18:40:42.725Z · gatekeeper · AaKJ6f7-xaliKM4HeQfW · check · eslint failed after scope 146 ms, size 53 ms, whitespace 52 ms, eslint 5576 ms
+2026-12-21T18:40:42.731Z · job · AaKJ6f7-xaliKM4HeQfW · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T18:40:42.738Z · job · AaKJ6f7-xaliKM4HeQfW · FIXING · fix attempt 2 started
+2026-12-21T18:40:43.007Z · tirion · AaKJ6f7-xaliKM4HeQfW · start · tirion fix-AaKJ6f7-xaliKM4HeQfW-a2 started
+2026-12-21T18:42:16.696Z · job · AaKJ6gEtxaliKM4HeQhF · GATE_PASSED · PR #65: ci passed, the gate is OK, no new issues
+2026-12-21T18:42:22.794Z · job · AaKJ6gEtxaliKM4HeQhF · MERGED · PR #65 https://github.com/PranavAga/prl-citizen-frontend/pull/65 merged (squash); merge commit 103a52fc5e
+2026-12-21T18:42:24.031Z · job · AaKJ6gEtxaliKM4HeQhF · cleanup · deleted night/AaKJ6gEtxaliKM4HeQhF on origin
+2026-12-21T18:42:25.345Z · job · AaKJ6gEtxaliKM4HeQhF · cleanup · deleted the local branch night/AaKJ6gEtxaliKM4HeQhF
+2026-12-21T18:42:34.903Z · tirion · AaKJ6f7-xaliKM4HeQfW · exit · tirion fix-AaKJ6f7-xaliKM4HeQfW-a2: exit 0 in 112 s, 3 model requests, 2 tool calls, 28178 in / 465 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:42:35.109Z · fixer · AaKJ6f7-xaliKM4HeQfW · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/common/otherProceeding/utils.ts: SyntaxError: Declaration or statement expected. (124:1))
+2026-12-21T18:42:35.116Z · job · AaKJ6f7-xaliKM4HeQfW · FIXED · fix attempt 2 finished
+2026-12-21T18:42:42.794Z · gatekeeper · AaKJ6f7-xaliKM4HeQfW · check · eslint failed after scope 152 ms, size 57 ms, whitespace 76 ms, eslint 7386 ms
+2026-12-21T18:42:42.897Z · job · AaKJ6f7-xaliKM4HeQfW · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6f7-xaliKM4HeQfW-a2.diff
+2026-12-21T18:42:44.309Z · job · AaKJ6f7-xaliKM4HeQfW · cleanup · deleted the local branch night/AaKJ6f7-xaliKM4HeQfW
+2026-12-21T18:42:44.317Z · job · AaKJ6f7-xaliKM4HeQfW · ABANDONED · eslint failed:   124:0  error  Parsing error: Declaration or statement expected
+2026-12-21T18:42:49.312Z · job · AaKJwvnD0ocfwyPNllPe · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\182 on night/AaKJwvnD0ocfwyPNllPe, base 103a52fc5e
+2026-12-21T18:42:49.329Z · job · AaKJwvnD0ocfwyPNllPe · FIXING · fix attempt 1 started
+2026-12-21T18:42:49.760Z · tirion · AaKJwvnD0ocfwyPNllPe · start · tirion fix-AaKJwvnD0ocfwyPNllPe-a1 started
+2026-12-21T18:42:56.827Z · crew · - · heartbeat · alive
+2026-12-21T18:43:05.165Z · job · AaKJ6f6YxaliKM4HeQfL · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\184 on night/AaKJ6f6YxaliKM4HeQfL, base 103a52fc5e
+2026-12-21T18:44:11.693Z · tirion · AaKJwvnD0ocfwyPNllPe · exit · tirion fix-AaKJwvnD0ocfwyPNllPe-a1: exit 0 in 82 s, 3 model requests, 2 tool calls, 27897 in / 272 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:44:11.948Z · fixer · AaKJwvnD0ocfwyPNllPe · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts: SyntaxError: ']' expected. (796:35))
+2026-12-21T18:44:11.954Z · job · AaKJwvnD0ocfwyPNllPe · FIXED · fix attempt 1 finished
+2026-12-21T18:44:17.657Z · gatekeeper · AaKJwvnD0ocfwyPNllPe · check · eslint failed after scope 149 ms, size 56 ms, whitespace 57 ms, eslint 5435 ms
+2026-12-21T18:44:17.666Z · job · AaKJwvnD0ocfwyPNllPe · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T18:44:17.672Z · job · AaKJwvnD0ocfwyPNllPe · FIXING · fix attempt 2 started
+2026-12-21T18:44:17.946Z · tirion · AaKJwvnD0ocfwyPNllPe · start · tirion fix-AaKJwvnD0ocfwyPNllPe-a2 started
+2026-12-21T18:45:31.178Z · tirion · AaKJwvnD0ocfwyPNllPe · exit · tirion fix-AaKJwvnD0ocfwyPNllPe-a2: exit 0 in 73 s, 3 model requests, 2 tool calls, 28055 in / 255 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:45:31.425Z · fixer · AaKJwvnD0ocfwyPNllPe · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts: SyntaxError: ']' expected. (796:35))
+2026-12-21T18:45:31.432Z · job · AaKJwvnD0ocfwyPNllPe · FIXED · fix attempt 2 finished
+2026-12-21T18:45:36.839Z · gatekeeper · AaKJwvnD0ocfwyPNllPe · check · eslint failed after scope 141 ms, size 53 ms, whitespace 54 ms, eslint 5154 ms
+2026-12-21T18:45:36.908Z · job · AaKJwvnD0ocfwyPNllPe · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJwvnD0ocfwyPNllPe-a2.diff
+2026-12-21T18:45:37.581Z · job · AaKJwvnD0ocfwyPNllPe · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPe
+2026-12-21T18:45:37.592Z · job · AaKJwvnD0ocfwyPNllPe · ABANDONED · eslint failed:   796:34  error  Parsing error: ']' expected
+2026-12-21T18:45:37.597Z · job · AaKJ6f6YxaliKM4HeQfL · FIXING · fix attempt 1 started
+2026-12-21T18:45:38.029Z · tirion · AaKJ6f6YxaliKM4HeQfL · start · tirion fix-AaKJ6f6YxaliKM4HeQfL-a1 started
+2026-12-21T18:46:00.866Z · job · AaKJ6f6dxaliKM4HeQfO · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\185 on night/AaKJ6f6dxaliKM4HeQfO, base 103a52fc5e
+2026-12-21T18:47:54.462Z · scout · - · rescan · rescan due
+2026-12-21T18:47:56.093Z · scout · AaKJwvnD0ocfwyPNllPf · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-21T18:47:56.836Z · crew · - · heartbeat · alive
+2026-12-21T18:48:09.744Z · scout · AaKJ6gEtxaliKM4HeQhG · triage · SAFE in 13545 ms, 63 output tokens: The rule requires a mechanical fix from string concatenation to template literal; the second operand `/${documentId}/delete` is a constant non-numeric value, so behavior does not change.
+2026-12-21T18:48:24.238Z · tirion · AaKJ6f6YxaliKM4HeQfL · exit · tirion fix-AaKJ6f6YxaliKM4HeQfL-a1: exit 0 in 166 s, 3 model requests, 2 tool calls, 29029 in / 675 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T18:48:24.533Z · job · AaKJ6f6YxaliKM4HeQfL · FIXED · fix attempt 1 finished
+2026-12-21T18:48:33.061Z · scout · AaKJ6f8jxaliKM4HeQfZ · triage · SAFE in 23212 ms, 50 output tokens: The `else` block after a `return` statement is unnecessary and can be removed by moving the assignment inside the condition.
+2026-12-21T18:48:56.062Z · scout · AaKJ6f5BxaliKM4HeQe9 · triage · invalid answer: does not match the schema: { "est_lines": 1, "reason": "The 'else' block is unreachable because all preceding branches return a value and the function returns a result in every branch (or via default return). However, this code
+2026-12-21T18:49:07.024Z · scout · AaKJ6f5BxaliKM4HeQe- · triage · SAFE in 10935 ms, 23 output tokens: SAFE
+2026-12-21T18:50:03.985Z · scout · - · scan · scan done: seen 215, queued 4, recovered 0, skipped triage-invalid=1, deferred already-attempted=131 file-busy=63 queue-full=16, 4 triage call(s) in 70.6 s
+2026-12-21T18:52:30.707Z · crew · - · master-watch · failed: gh run list --repo PranavAga/prl-citizen-frontend --branch master --workflow ci.yml --json databaseId,headSha,status,conclusion,event --limit 10: timed out after 60000 ms
+2026-12-21T18:52:59.361Z · crew · - · heartbeat · alive
+2026-12-21T18:57:39.235Z · gatekeeper · AaKJ6f6YxaliKM4HeQfL · check · attempt 1: every check passed after scope 164 ms, size 59 ms, whitespace 60 ms, eslint 9292 ms, tsc 13037 ms, jest 522617 ms, counts 9453 ms, line 1 ms
+2026-12-21T18:57:56.965Z · crew · - · heartbeat · alive
+2026-12-21T18:58:05.193Z · skeptic · AaKJ6f6YxaliKM4HeQfL · allow · allow: The diff correctly removes the unnecessary else block and moves the existing return statement out, which preserves identical program behavior. (25056 ms)
+2026-12-21T18:58:06.164Z · job · AaKJ6f6YxaliKM4HeQfL · TESTED · local checks passed (scope 164 ms, size 59 ms, whitespace 60 ms, eslint 9292 ms, tsc 13037 ms, jest 522617 ms, counts 9453 ms, line 1 ms); committed 8d90982cc5
+2026-12-21T18:58:06.169Z · job · AaKJ6f6YxaliKM4HeQfL · REVIEWED · the Skeptic found no behaviour change (The diff correctly removes the unnecessary else block and moves the existing return statement out, which preserves identical program behavior.)
+2026-12-21T18:58:06.183Z · job · AaKJ6f6dxaliKM4HeQfO · FIXING · fix attempt 1 started
+2026-12-21T18:58:08.355Z · tirion · AaKJ6f6dxaliKM4HeQfO · start · tirion fix-AaKJ6f6dxaliKM4HeQfO-a1 started
+2026-12-21T18:58:13.575Z · job · AaKJ6f6YxaliKM4HeQfL · PUSHED · pushed night/AaKJ6f6YxaliKM4HeQfL: origin nothing -> 8d90982cc5
+2026-12-21T18:58:19.266Z · job · AaKJ6f6YxaliKM4HeQfL · PR_OPEN · opened PR #66 https://github.com/PranavAga/prl-citizen-frontend/pull/66
+2026-12-21T18:58:19.730Z · job · AaKJ6f6YxaliKM4HeQfL · SONAR_PENDING · waiting for CI and SonarQube on PR #66 at 8d90982cc5
+2026-12-21T18:58:22.385Z · sonar · AaKJ6f6YxaliKM4HeQfL · waiting · PR #66: ci pending
+2026-12-21T18:59:17.157Z · master · - · green · master green at 103a52fc5e: 9 merge(s) verified, 8 issue(s) closed
+2026-12-21T19:00:46.677Z · tirion · AaKJ6f6dxaliKM4HeQfO · exit · tirion fix-AaKJ6f6dxaliKM4HeQfO-a1: exit 0 in 158 s, 5 model requests, 4 tool calls, 48708 in / 617 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:00:46.974Z · job · AaKJ6f6dxaliKM4HeQfO · FIXED · fix attempt 1 finished
+2026-12-21T19:00:47.232Z · gatekeeper · AaKJ6f6dxaliKM4HeQfO · check · whitespace failed after scope 143 ms, size 54 ms, whitespace 56 ms
+2026-12-21T19:00:47.239Z · job · AaKJ6f6dxaliKM4HeQfO · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T19:00:47.244Z · job · AaKJ6f6dxaliKM4HeQfO · FIXING · fix attempt 2 started
+2026-12-21T19:00:47.526Z · tirion · AaKJ6f6dxaliKM4HeQfO · start · tirion fix-AaKJ6f6dxaliKM4HeQfO-a2 started
+2026-12-21T19:01:51.675Z · job · AaKJ6f6YxaliKM4HeQfL · GATE_PASSED · PR #66: ci passed, the gate is OK, no new issues
+2026-12-21T19:01:57.338Z · job · AaKJ6f6YxaliKM4HeQfL · MERGED · PR #66 https://github.com/PranavAga/prl-citizen-frontend/pull/66 merged (squash); merge commit a42522346f
+2026-12-21T19:01:58.584Z · job · AaKJ6f6YxaliKM4HeQfL · cleanup · deleted night/AaKJ6f6YxaliKM4HeQfL on origin
+2026-12-21T19:02:00.138Z · job · AaKJ6f6YxaliKM4HeQfL · cleanup · deleted the local branch night/AaKJ6f6YxaliKM4HeQfL
+2026-12-21T19:02:15.073Z · tirion · AaKJ6f6dxaliKM4HeQfO · exit · tirion fix-AaKJ6f6dxaliKM4HeQfO-a2: exit 0 in 88 s, 3 model requests, 2 tool calls, 27668 in / 335 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:02:15.374Z · job · AaKJ6f6dxaliKM4HeQfO · FIXED · fix attempt 2 finished
+2026-12-21T19:02:21.898Z · job · AaKJwvnD0ocfwyPNllPf · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\186 on night/AaKJwvnD0ocfwyPNllPf, base a42522346f
+2026-12-21T19:02:54.482Z · scout · - · rescan · rescan due
+2026-12-21T19:02:56.967Z · crew · - · heartbeat · alive
+2026-12-21T19:05:44.824Z · scout · AaKJ6f6YxaliKM4HeQfM · triage · SKIP in 154511 ms, 73 output tokens: The 'else' block at line 246 is unreachable because the preceding if-ternary expression (lines 239-245) already returns a value, making this a no-op branch that could be removed.
+2026-12-21T19:06:07.477Z · scout · AaKJ6f6YxaliKM4HeQfN · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "Removing the else block would change behavior because both branches return PageLinks to different roots depending on childAbductedBefore and C100rebuildJourney, and we mus
+2026-12-21T19:06:19.360Z · gatekeeper · AaKJ6f6dxaliKM4HeQfO · check · attempt 2: every check passed after scope 202 ms, size 70 ms, whitespace 71 ms, eslint 12990 ms, tsc 7657 ms, jest 208882 ms, counts 14104 ms, line 0 ms
+2026-12-21T19:06:21.256Z · scout · AaKJ6f5exaliKM4HeQe_ · triage · SKIP in 12564 ms, 57 output tokens: The fix would change control flow from returning two different results based on branches to merging them before a single return, which violates the 'no behaviour change' requirement.
+2026-12-21T19:06:30.405Z · skeptic · AaKJ6f6dxaliKM4HeQfO · allow · allow: The diff removes the redundant else block and moves its return statement to the parent scope without altering control flow. (9149 ms)
+2026-12-21T19:06:32.510Z · job · AaKJ6f6dxaliKM4HeQfO · TESTED · local checks passed (scope 202 ms, size 70 ms, whitespace 71 ms, eslint 12990 ms, tsc 7657 ms, jest 208882 ms, counts 14104 ms, line 0 ms); committed 9ffd318318
+2026-12-21T19:06:32.516Z · job · AaKJ6f6dxaliKM4HeQfO · REVIEWED · the Skeptic found no behaviour change (The diff removes the redundant else block and moves its return statement to the parent scope without altering control flow.)
+2026-12-21T19:06:32.531Z · job · AaKJwvnD0ocfwyPNllPf · FIXING · fix attempt 1 started
+2026-12-21T19:06:34.471Z · tirion · AaKJwvnD0ocfwyPNllPf · start · tirion fix-AaKJwvnD0ocfwyPNllPf-a1 started
+2026-12-21T19:06:37.668Z · job · AaKJ6f6dxaliKM4HeQfO · PUSHED · pushed night/AaKJ6f6dxaliKM4HeQfO: origin nothing -> 9ffd318318
+2026-12-21T19:06:41.036Z · scout · AaKJ6f7AxaliKM4HeQfQ · triage · SAFE in 10631 ms, 49 output tokens: The else block follows a return statement and can be removed, making the code inside it unreachable and simplifying the logic.
+2026-12-21T19:06:42.423Z · scout · - · scan · scan done: seen 206, queued 1, recovered 0, skipped triage-skip=2 triage-invalid=1, deferred already-attempted=127 file-busy=63 queue-full=12, 4 triage call(s) in 209.0 s
+2026-12-21T19:06:43.582Z · job · AaKJ6f6dxaliKM4HeQfO · PR_OPEN · opened PR #67 https://github.com/PranavAga/prl-citizen-frontend/pull/67
+2026-12-21T19:06:44.171Z · job · AaKJ6f6dxaliKM4HeQfO · SONAR_PENDING · waiting for CI and SonarQube on PR #67 at 9ffd318318
+2026-12-21T19:06:46.999Z · sonar · AaKJ6f6dxaliKM4HeQfO · waiting · PR #67: ci pending
+2026-12-21T19:07:56.970Z · crew · - · heartbeat · alive
+2026-12-21T19:07:59.424Z · tirion · AaKJwvnD0ocfwyPNllPf · exit · tirion fix-AaKJwvnD0ocfwyPNllPf-a1: exit 0 in 85 s, 3 model requests, 2 tool calls, 27713 in / 233 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:07:59.861Z · job · AaKJwvnD0ocfwyPNllPf · FIXED · fix attempt 1 finished
+2026-12-21T19:10:37.850Z · gatekeeper · AaKJwvnD0ocfwyPNllPf · check · attempt 1: every check passed after scope 147 ms, size 55 ms, whitespace 53 ms, eslint 6615 ms, tsc 7239 ms, jest 136686 ms, counts 7183 ms, line 1 ms
+2026-12-21T19:10:55.723Z · skeptic · AaKJwvnD0ocfwyPNllPf · allow · allow: The diff only changes the global parseInt to Number.parseInt without altering any arguments or logic, so it does not change the program's behavior beyond the requested fix. (17355 ms)
+2026-12-21T19:10:56.104Z · job · AaKJwvnD0ocfwyPNllPf · TESTED · local checks passed (scope 147 ms, size 55 ms, whitespace 53 ms, eslint 6615 ms, tsc 7239 ms, jest 136686 ms, counts 7183 ms, line 1 ms); committed 453f446061
+2026-12-21T19:10:56.110Z · job · AaKJwvnD0ocfwyPNllPf · REVIEWED · the Skeptic found no behaviour change (The diff only changes the global parseInt to Number.parseInt without altering any arguments or logic, so it does not change the program's behavior beyond the requested fix.)
+2026-12-21T19:11:00.611Z · job · AaKJwvnD0ocfwyPNllPf · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPf: origin nothing -> 453f446061
+2026-12-21T19:11:04.950Z · job · AaKJwvnD0ocfwyPNllPf · PR_OPEN · opened PR #68 https://github.com/PranavAga/prl-citizen-frontend/pull/68
+2026-12-21T19:11:05.013Z · job · AaKJwvnD0ocfwyPNllPf · SONAR_PENDING · waiting for CI and SonarQube on PR #68 at 453f446061
+2026-12-21T19:11:07.176Z · sonar · AaKJwvnD0ocfwyPNllPf · waiting · PR #68: ci missing
+2026-12-21T19:11:10.720Z · job · AaKJ6f6dxaliKM4HeQfO · GATE_PASSED · PR #67: ci passed, the gate is OK, no new issues
+2026-12-21T19:11:14.133Z · sonar · AaKJwvnD0ocfwyPNllPf · waiting · PR #68: ci pending
+2026-12-21T19:11:16.579Z · job · AaKJ6f6dxaliKM4HeQfO · MERGED · PR #67 https://github.com/PranavAga/prl-citizen-frontend/pull/67 merged (squash); merge commit 5422384eb1
+2026-12-21T19:11:17.686Z · job · AaKJ6f6dxaliKM4HeQfO · cleanup · deleted night/AaKJ6f6dxaliKM4HeQfO on origin
+2026-12-21T19:11:18.662Z · job · AaKJ6f6dxaliKM4HeQfO · cleanup · deleted the local branch night/AaKJ6f6dxaliKM4HeQfO
+2026-12-21T19:11:37.955Z · job · AaKJ6gEtxaliKM4HeQhG · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\187 on night/AaKJ6gEtxaliKM4HeQhG, base 5422384eb1
+2026-12-21T19:11:37.972Z · job · AaKJ6gEtxaliKM4HeQhG · FIXING · fix attempt 1 started
+2026-12-21T19:11:38.250Z · tirion · AaKJ6gEtxaliKM4HeQhG · start · tirion fix-AaKJ6gEtxaliKM4HeQhG-a1 started
+2026-12-21T19:12:56.982Z · crew · - · heartbeat · alive
+2026-12-21T19:13:01.844Z · tirion · AaKJ6gEtxaliKM4HeQhG · exit · tirion fix-AaKJ6gEtxaliKM4HeQhG-a1: exit 0 in 84 s, 3 model requests, 2 tool calls, 27655 in / 291 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:13:02.124Z · job · AaKJ6gEtxaliKM4HeQhG · FIXED · fix attempt 1 finished
+2026-12-21T19:15:01.784Z · job · AaKJwvnD0ocfwyPNllPf · GATE_PASSED · PR #68: ci passed, the gate is OK, no new issues
+2026-12-21T19:15:23.081Z · job · AaKJwvnD0ocfwyPNllPf · MERGED · PR #68 https://github.com/PranavAga/prl-citizen-frontend/pull/68 merged (squash); merge commit f12a4b0906
+2026-12-21T19:15:25.307Z · job · AaKJwvnD0ocfwyPNllPf · cleanup · deleted night/AaKJwvnD0ocfwyPNllPf on origin
+2026-12-21T19:15:29.864Z · job · AaKJwvnD0ocfwyPNllPf · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPf
+2026-12-21T19:15:38.541Z · gatekeeper · AaKJ6gEtxaliKM4HeQhG · check · attempt 1: every check passed after scope 143 ms, size 53 ms, whitespace 51 ms, eslint 6054 ms, tsc 7189 ms, jest 135186 ms, counts 7735 ms, line 0 ms
+2026-12-21T19:15:50.056Z · skeptic · AaKJ6gEtxaliKM4HeQhG · allow · allow: The replacement of string concatenation with a template literal produces the same resulting URL string. (11453 ms)
+2026-12-21T19:15:50.388Z · job · AaKJ6gEtxaliKM4HeQhG · TESTED · local checks passed (scope 143 ms, size 53 ms, whitespace 51 ms, eslint 6054 ms, tsc 7189 ms, jest 135186 ms, counts 7735 ms, line 0 ms); committed ed19a31275
+2026-12-21T19:15:50.393Z · job · AaKJ6gEtxaliKM4HeQhG · REVIEWED · the Skeptic found no behaviour change (The replacement of string concatenation with a template literal produces the same resulting URL string.)
+2026-12-21T19:15:53.113Z · job · AaKJ6f8jxaliKM4HeQfZ · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\188 on night/AaKJ6f8jxaliKM4HeQfZ, base f12a4b0906
+2026-12-21T19:15:53.284Z · job · AaKJ6f8jxaliKM4HeQfZ · FIXING · fix attempt 1 started
+2026-12-21T19:15:53.741Z · tirion · AaKJ6f8jxaliKM4HeQfZ · start · tirion fix-AaKJ6f8jxaliKM4HeQfZ-a1 started
+2026-12-21T19:15:57.692Z · job · AaKJ6gEtxaliKM4HeQhG · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhG: origin nothing -> ed19a31275
+2026-12-21T19:16:02.252Z · job · AaKJ6gEtxaliKM4HeQhG · PR_OPEN · opened PR #69 https://github.com/PranavAga/prl-citizen-frontend/pull/69
+2026-12-21T19:16:02.759Z · job · AaKJ6gEtxaliKM4HeQhG · SONAR_PENDING · waiting for CI and SonarQube on PR #69 at ed19a31275
+2026-12-21T19:16:05.855Z · sonar · AaKJ6gEtxaliKM4HeQhG · waiting · PR #69: ci pending
+2026-12-21T19:17:43.429Z · tirion · AaKJ6f8jxaliKM4HeQfZ · exit · tirion fix-AaKJ6f8jxaliKM4HeQfZ-a1: exit 0 in 110 s, 3 model requests, 2 tool calls, 27718 in / 368 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:17:43.678Z · job · AaKJ6f8jxaliKM4HeQfZ · FIXED · fix attempt 1 finished
+2026-12-21T19:17:54.485Z · scout · - · rescan · rescan due
+2026-12-21T19:17:55.855Z · scout · AaKJwvnD0ocfwyPNllPg · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-21T19:17:56.996Z · crew · - · heartbeat · alive
+2026-12-21T19:18:10.314Z · scout · AaKJ6gEQxaliKM4HeQgu · triage · SAFE in 14368 ms, 51 output tokens: The rule's mechanical fix is to merge the else body into the if body and remove the else clause; this refactor preserves behavior.
+2026-12-21T19:18:13.284Z · scout · - · scan · scan done: seen 206, queued 2, recovered 0, skipped none, deferred already-attempted=131 file-busy=62 queue-full=11, 1 triage call(s) in 14.4 s
+2026-12-21T19:20:46.286Z · sonar · AaKJ6gEtxaliKM4HeQhG · waiting · PR #69: poll failed: gh pr checks 69 --repo PranavAga/prl-citizen-frontend --json name,state,bucket,workflow: output is not JSON (exit 1): Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+2026-12-21T19:21:33.983Z · gatekeeper · AaKJ6f8jxaliKM4HeQfZ · check · attempt 1: every check passed after scope 140 ms, size 53 ms, whitespace 53 ms, eslint 6089 ms, tsc 7312 ms, jest 200824 ms, counts 15692 ms, line 0 ms
+2026-12-21T19:21:51.005Z · job · AaKJ6gEtxaliKM4HeQhG · GATE_PASSED · PR #69: ci passed, the gate is OK, no new issues
+2026-12-21T19:21:54.675Z · skeptic · AaKJ6f8jxaliKM4HeQfZ · allow · allow: The diff correctly removes the unnecessary else block and indents its contents as per the rule's intent without changing program behavior. (15689 ms)
+2026-12-21T19:21:56.272Z · job · AaKJ6f8jxaliKM4HeQfZ · TESTED · local checks passed (scope 140 ms, size 53 ms, whitespace 53 ms, eslint 6089 ms, tsc 7312 ms, jest 200824 ms, counts 15692 ms, line 0 ms); committed 05e838f3e4
+2026-12-21T19:21:56.277Z · job · AaKJ6f8jxaliKM4HeQfZ · REVIEWED · the Skeptic found no behaviour change (The diff correctly removes the unnecessary else block and indents its contents as per the rule's intent without changing program behavior.)
+2026-12-21T19:21:57.763Z · job · AaKJ6gEtxaliKM4HeQhG · MERGED · PR #69 https://github.com/PranavAga/prl-citizen-frontend/pull/69 merged (squash); merge commit 4065f38264
+2026-12-21T19:21:59.056Z · job · AaKJ6gEtxaliKM4HeQhG · cleanup · deleted night/AaKJ6gEtxaliKM4HeQhG on origin
+2026-12-21T19:22:02.825Z · job · AaKJ6gEtxaliKM4HeQhG · cleanup · deleted the local branch night/AaKJ6gEtxaliKM4HeQhG
+2026-12-21T19:22:14.551Z · job · AaKJ6f8jxaliKM4HeQfZ · PUSHED · pushed night/AaKJ6f8jxaliKM4HeQfZ: origin nothing -> 05e838f3e4
+2026-12-21T19:22:19.195Z · job · AaKJ6f8jxaliKM4HeQfZ · PR_OPEN · opened PR #70 https://github.com/PranavAga/prl-citizen-frontend/pull/70
+2026-12-21T19:22:19.260Z · job · AaKJ6f8jxaliKM4HeQfZ · SONAR_PENDING · waiting for CI and SonarQube on PR #70 at 05e838f3e4
+2026-12-21T19:22:22.412Z · sonar · AaKJ6f8jxaliKM4HeQfZ · waiting · PR #70: ci missing
+2026-12-21T19:22:28.769Z · job · AaKJ6f5BxaliKM4HeQe- · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\190 on night/AaKJ6f5BxaliKM4HeQe-, base 4065f38264
+2026-12-21T19:22:28.784Z · job · AaKJ6f5BxaliKM4HeQe- · FIXING · fix attempt 1 started
+2026-12-21T19:22:29.108Z · tirion · AaKJ6f5BxaliKM4HeQe- · start · tirion fix-AaKJ6f5BxaliKM4HeQe--a1 started
+2026-12-21T19:22:29.902Z · sonar · AaKJ6f8jxaliKM4HeQfZ · waiting · PR #70: ci pending
+2026-12-21T19:22:57.002Z · crew · - · heartbeat · alive
+2026-12-21T19:23:49.787Z · tirion · AaKJ6f5BxaliKM4HeQe- · exit · tirion fix-AaKJ6f5BxaliKM4HeQe--a1: exit 0 in 81 s, 3 model requests, 2 tool calls, 27199 in / 273 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:23:50.033Z · job · AaKJ6f5BxaliKM4HeQe- · FIXED · fix attempt 1 finished
+2026-12-21T19:25:07.453Z · sonar · AaKJ6f8jxaliKM4HeQfZ · waiting · PR #70: poll failed: gh pr view 70 --repo PranavAga/prl-citizen-frontend --json number,state,url,headRefName,headRefOid,baseRefName,isCrossRepository,mergedAt,mergeCommit,labels: exit 1: Post "https://api.github.com/graphql": net/http: TLS handshake timeout
+2026-12-21T19:26:14.851Z · job · AaKJ6f8jxaliKM4HeQfZ · GATE_PASSED · PR #70: ci passed, the gate is OK, no new issues
+2026-12-21T19:26:24.473Z · job · AaKJ6f8jxaliKM4HeQfZ · MERGED · PR #70 https://github.com/PranavAga/prl-citizen-frontend/pull/70 merged (squash); merge commit f8d94b32c1
+2026-12-21T19:26:26.293Z · job · AaKJ6f8jxaliKM4HeQfZ · cleanup · deleted night/AaKJ6f8jxaliKM4HeQfZ on origin
+2026-12-21T19:26:34.789Z · job · AaKJ6f8jxaliKM4HeQfZ · cleanup · deleted the local branch night/AaKJ6f8jxaliKM4HeQfZ
+2026-12-21T19:26:37.280Z · gatekeeper · AaKJ6f5BxaliKM4HeQe- · check · attempt 1: every check passed after scope 142 ms, size 53 ms, whitespace 52 ms, eslint 6076 ms, tsc 7163 ms, jest 129464 ms, counts 24289 ms, line 0 ms
+2026-12-21T19:26:49.988Z · skeptic · AaKJ6f5BxaliKM4HeQe- · allow · allow: The diff removes the unnecessary else block and merges its content into the existing if branch without altering logic. (12511 ms)
+2026-12-21T19:26:51.039Z · job · AaKJ6f5BxaliKM4HeQe- · TESTED · local checks passed (scope 142 ms, size 53 ms, whitespace 52 ms, eslint 6076 ms, tsc 7163 ms, jest 129464 ms, counts 24289 ms, line 0 ms); committed 5c688c971b
+2026-12-21T19:26:51.047Z · job · AaKJ6f5BxaliKM4HeQe- · REVIEWED · the Skeptic found no behaviour change (The diff removes the unnecessary else block and merges its content into the existing if branch without altering logic.)
+2026-12-21T19:26:56.515Z · job · AaKJ6f5BxaliKM4HeQe- · PUSHED · pushed night/AaKJ6f5BxaliKM4HeQe-: origin nothing -> 5c688c971b
+2026-12-21T19:27:01.212Z · job · AaKJ6f5BxaliKM4HeQe- · PR_OPEN · opened PR #71 https://github.com/PranavAga/prl-citizen-frontend/pull/71
+2026-12-21T19:27:01.395Z · job · AaKJ6f5BxaliKM4HeQe- · SONAR_PENDING · waiting for CI and SonarQube on PR #71 at 5c688c971b
+2026-12-21T19:27:03.677Z · sonar · AaKJ6f5BxaliKM4HeQe- · waiting · PR #71: ci missing
+2026-12-21T19:27:04.770Z · job · AaKJ6f7AxaliKM4HeQfQ · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\194 on night/AaKJ6f7AxaliKM4HeQfQ, base f8d94b32c1
+2026-12-21T19:27:04.786Z · job · AaKJ6f7AxaliKM4HeQfQ · FIXING · fix attempt 1 started
+2026-12-21T19:27:05.075Z · tirion · AaKJ6f7AxaliKM4HeQfQ · start · tirion fix-AaKJ6f7AxaliKM4HeQfQ-a1 started
+2026-12-21T19:27:10.832Z · sonar · AaKJ6f5BxaliKM4HeQe- · waiting · PR #71: ci pending
+2026-12-21T19:27:57.009Z · crew · - · heartbeat · alive
+2026-12-21T19:28:34.914Z · tirion · AaKJ6f7AxaliKM4HeQfQ · exit · tirion fix-AaKJ6f7AxaliKM4HeQfQ-a1: exit 0 in 90 s, 3 model requests, 2 tool calls, 27986 in / 329 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:28:35.115Z · fixer · AaKJ6f7AxaliKM4HeQfQ · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/common/yourhearings/hearings/utils.ts: SyntaxError: Declaration or statement expected. (75:1))
+2026-12-21T19:28:35.121Z · job · AaKJ6f7AxaliKM4HeQfQ · FIXED · fix attempt 1 finished
+2026-12-21T19:28:40.842Z · gatekeeper · AaKJ6f7AxaliKM4HeQfQ · check · eslint failed after scope 142 ms, size 53 ms, whitespace 53 ms, eslint 5467 ms
+2026-12-21T19:28:40.849Z · job · AaKJ6f7AxaliKM4HeQfQ · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-21T19:28:40.854Z · job · AaKJ6f7AxaliKM4HeQfQ · FIXING · fix attempt 2 started
+2026-12-21T19:28:41.112Z · tirion · AaKJ6f7AxaliKM4HeQfQ · start · tirion fix-AaKJ6f7AxaliKM4HeQfQ-a2 started
+2026-12-21T19:31:34.486Z · job · AaKJ6f5BxaliKM4HeQe- · GATE_PASSED · PR #71: ci passed, the gate is OK, no new issues
+2026-12-21T19:31:40.025Z · job · AaKJ6f5BxaliKM4HeQe- · MERGED · PR #71 https://github.com/PranavAga/prl-citizen-frontend/pull/71 merged (squash); merge commit 3b8abea77b
+2026-12-21T19:31:41.250Z · job · AaKJ6f5BxaliKM4HeQe- · cleanup · deleted night/AaKJ6f5BxaliKM4HeQe- on origin
+2026-12-21T19:31:42.435Z · job · AaKJ6f5BxaliKM4HeQe- · cleanup · deleted the local branch night/AaKJ6f5BxaliKM4HeQe-
+2026-12-21T19:32:09.524Z · job · AaKJwvnD0ocfwyPNllPg · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\195 on night/AaKJwvnD0ocfwyPNllPg, base 3b8abea77b
+2026-12-21T19:32:54.497Z · scout · - · rescan · rescan due
+2026-12-21T19:32:57.019Z · crew · - · heartbeat · alive
+2026-12-21T19:33:26.514Z · scout · AaKJ6gEtxaliKM4HeQhH · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "The rule applies to string concatenation inside a template literal expression. Since the entire statement is not yet a template literal, converting it would require more t
+2026-12-21T19:35:27.735Z · scout · AaKJ6gEtxaliKM4HeQhI · incident · model timeout while triaging; no more triage this scan: Model stream stalled: Model provider local sent no first byte of its streamed answer within 60 s (firstByteTimeoutMs; 2 attempts, each stalled). Send the turn again, or pick another model. To wait longer, raise firstByteTimeoutMs on the provider or set OMEGA_MODEL_FIRST_BYTE_TIMEOUT_MS (milliseconds; 0 turns the limit off).
+2026-12-21T19:35:28.360Z · scout · - · scan · scan done: seen 206, queued 0, recovered 0, skipped triage-invalid=1, deferred already-attempted=133 file-busy=60 model-down=11, 2 triage call(s) in 151.8 s
+2026-12-21T19:37:57.033Z · crew · - · heartbeat · alive
+2026-12-21T19:42:57.047Z · crew · - · heartbeat · alive
+2026-12-21T19:43:19.530Z · master · - · green · master green at 3b8abea77b: 6 merge(s) verified, 6 issue(s) closed
+2026-12-21T19:43:44.346Z · tirion · AaKJ6f7AxaliKM4HeQfQ · exit · tirion fix-AaKJ6f7AxaliKM4HeQfQ-a2: exit 143 in 903 s, 14 model requests, 12 tool calls, 164046 in / 1366 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:43:44.348Z · gatekeeper · AaKJ6f7AxaliKM4HeQfQ · check · attempt 2 not checked: tirion timed out after 900 s
+2026-12-21T19:43:44.433Z · job · AaKJ6f7AxaliKM4HeQfQ · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6f7AxaliKM4HeQfQ-a2.diff
+2026-12-21T19:43:45.205Z · job · AaKJ6f7AxaliKM4HeQfQ · cleanup · deleted the local branch night/AaKJ6f7AxaliKM4HeQfQ
+2026-12-21T19:43:45.212Z · job · AaKJ6f7AxaliKM4HeQfQ · ABANDONED · tirion timed out after 900 s
+2026-12-21T19:43:45.218Z · job · AaKJwvnD0ocfwyPNllPg · FIXING · fix attempt 1 started
+2026-12-21T19:43:45.702Z · tirion · AaKJwvnD0ocfwyPNllPg · start · tirion fix-AaKJwvnD0ocfwyPNllPg-a1 started
+2026-12-21T19:44:11.819Z · job · AaKJ6gEQxaliKM4HeQgu · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\196 on night/AaKJ6gEQxaliKM4HeQgu, base 3b8abea77b
+2026-12-21T19:47:54.503Z · scout · - · rescan · rescan due
+2026-12-21T19:47:57.062Z · crew · - · heartbeat · alive
+2026-12-21T19:48:12.103Z · scout · AaKJ6gEtxaliKM4HeQhI · triage · SKIP in 15891 ms, 54 output tokens: The string operands in the concatenation are not constants and depend on function return values or properties, making a simple mechanical fix without behavior changes unsafe.
+2026-12-21T19:48:43.929Z · scout · AaKJ6gEtxaliKM4HeQhJ · triage · SAFE in 31806 ms, 44 output tokens: The concatenation in the Authorization header can be safely converted to a template literal without changing behavior.
+2026-12-21T19:49:11.887Z · scout · AaKJ6f7AxaliKM4HeQfS · triage · SKIP in 27865 ms, 58 output tokens: This rule requires a code refactor (reducing the number of lines) rather than a mechanical fix that preserves behavior, so it should be skipped.
+2026-12-21T19:49:50.324Z · scout · AaKJ6f7AxaliKM4HeQfT · triage · SKIP in 38413 ms, 54 output tokens: The else block at line 177 returns a value that the code path can never reach due to an earlier return in the nested structure.
+2026-12-21T19:50:27.373Z · scout · AaKJ6gBxxaliKM4HeQgV · triage · SAFE in 36973 ms, 52 output tokens: The fix is safe as it replaces the unnecessary else block with a direct return statement, which does not change program behavior.
+2026-12-21T19:50:48.956Z · tirion · AaKJwvnD0ocfwyPNllPg · exit · tirion fix-AaKJwvnD0ocfwyPNllPg-a1: exit 0 in 423 s, 13 model requests, 12 tool calls, 146487 in / 1844 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-21T19:50:49.482Z · job · AaKJwvnD0ocfwyPNllPg · FIXED · fix attempt 1 finished
+2026-12-21T19:50:57.917Z · scout · AaKJ6gBnxaliKM4HeQgT · triage · SAFE in 30471 ms, 50 output tokens: Removing the else block is safe here as the preceding if condition already returns a value, making the else branch unreachable and its removal behaviorally neutral.
+2026-12-21T19:51:12.104Z · scout · AaKJ6gElxaliKM4HeQgz · triage · invalid answer: does not match the schema: {"est_lines": 0, "reason": "SKIP: the nested type assertion 'as unknown as CaseWithId' is likely a workaround for an intersection type issue (e.g., missing 'id') that would be lost by removing the ass
+2026-12-21T19:51:29.387Z · scout · AaKJ6gEdxaliKM4HeQgw · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "SKIP: The type assertion is likely necessary due to ESLint misreporting or because the receiver's inferred type doesn't perfectly match the literal union from params, 
+2026-12-21T19:53:00.103Z · crew · - · heartbeat · alive
+2026-12-22T02:01:10.049Z · crew · - · start · crew started (mode merge, fixer tirion, tool journal explicit)
+2026-12-22T02:01:10.050Z · crew · - · crash · previous crew (pid 24488) died without a clean stop
+2026-12-22T02:01:10.051Z · crew · - · resume · continuing the unfinished night 2026-12-21 (started 2026-12-21T17:02:50.529Z)
+2026-12-22T02:01:10.051Z · crew · - · time-limit · stops by itself at 2026-12-22T10:01:10.006Z (8 h after this start); the jobs in flight finish first
+2026-12-22T02:01:10.056Z · ledger · - · reclaim · 2 stale lease(s) returned to the queue
+2026-12-22T02:01:10.069Z · scout · - · boot-scan · scan at boot
+2026-12-22T02:01:12.270Z · scout · - · scan · scan done: seen 200, queued 0, recovered 0, skipped none, deferred already-attempted=136 file-busy=58 queue-full=6, 0 triage call(s) in 0.0 s
+2026-12-22T02:01:12.274Z · crew · AaKJwvnD0ocfwyPNllPg · resume · resume AaKJwvnD0ocfwyPNllPg at FIXED
+2026-12-22T02:01:12.274Z · runner · AaKJwvnD0ocfwyPNllPg · resume · resuming job-AaKJwvnD0ocfwyPNllPg-a1 from superstep 1, next: fix
+2026-12-22T02:01:12.304Z · crew · AaKJ6gEQxaliKM4HeQgu · resume · resume AaKJ6gEQxaliKM4HeQgu at WORKTREE_READY
+2026-12-22T02:01:12.304Z · runner · AaKJ6gEQxaliKM4HeQgu · resume · resuming job-AaKJ6gEQxaliKM4HeQgu-a1 from superstep 1, next: fix
+2026-12-22T02:01:12.320Z · job · AaKJwvnD0ocfwyPNllPg · recertify · attempt 1 was fixed before the restart; running its checks again
+2026-12-22T02:04:10.668Z · gatekeeper · AaKJwvnD0ocfwyPNllPg · check · attempt 1: every check passed after scope 153 ms, size 59 ms, whitespace 57 ms, eslint 50438 ms, tsc 7598 ms, jest 112576 ms, counts 7457 ms, line 1 ms
+2026-12-22T02:04:39.433Z · skeptic · AaKJwvnD0ocfwyPNllPg · allow · allow: The diff only replaces the global parseInt with Number.parseInt while keeping the arguments identical, which is exactly the described fix. (26735 ms)
+2026-12-22T02:04:40.163Z · job · AaKJwvnD0ocfwyPNllPg · TESTED · local checks passed (scope 153 ms, size 59 ms, whitespace 57 ms, eslint 50438 ms, tsc 7598 ms, jest 112576 ms, counts 7457 ms, line 1 ms); committed 7bc7b3acdc
+2026-12-22T02:04:40.168Z · job · AaKJwvnD0ocfwyPNllPg · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt with Number.parseInt while keeping the arguments identical, which is exactly the described fix.)
+2026-12-22T02:04:40.175Z · job · AaKJ6gEQxaliKM4HeQgu · FIXING · fix attempt 1 started
+2026-12-22T02:04:40.891Z · tirion · AaKJ6gEQxaliKM4HeQgu · start · tirion fix-AaKJ6gEQxaliKM4HeQgu-a1 started
+2026-12-22T02:04:44.576Z · job · AaKJwvnD0ocfwyPNllPg · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPg: origin nothing -> 7bc7b3acdc
+2026-12-22T02:04:50.622Z · job · AaKJwvnD0ocfwyPNllPg · PR_OPEN · opened PR #72 https://github.com/PranavAga/prl-citizen-frontend/pull/72
+2026-12-22T02:04:50.703Z · job · AaKJwvnD0ocfwyPNllPg · SONAR_PENDING · waiting for CI and SonarQube on PR #72 at 7bc7b3acdc
+2026-12-22T02:04:53.335Z · sonar · AaKJwvnD0ocfwyPNllPg · waiting · PR #72: ci pending
+2026-12-22T02:06:12.283Z · crew · - · heartbeat · alive
+2026-12-22T02:06:13.472Z · tirion · AaKJ6gEQxaliKM4HeQgu · exit · tirion fix-AaKJ6gEQxaliKM4HeQgu-a1: exit 0 in 93 s, 4 model requests, 3 tool calls, 36783 in / 328 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:06:13.820Z · fixer · AaKJ6gEQxaliKM4HeQgu · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/respondent/task-list/index.ts: SyntaxError: Declaration or statement expected. (13:1))
+2026-12-22T02:06:13.826Z · job · AaKJ6gEQxaliKM4HeQgu · FIXED · fix attempt 1 finished
+2026-12-22T02:06:20.052Z · gatekeeper · AaKJ6gEQxaliKM4HeQgu · check · eslint failed after scope 139 ms, size 55 ms, whitespace 53 ms, eslint 5973 ms
+2026-12-22T02:06:20.060Z · job · AaKJ6gEQxaliKM4HeQgu · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:06:20.065Z · job · AaKJ6gEQxaliKM4HeQgu · FIXING · fix attempt 2 started
+2026-12-22T02:06:20.325Z · tirion · AaKJ6gEQxaliKM4HeQgu · start · tirion fix-AaKJ6gEQxaliKM4HeQgu-a2 started
+2026-12-22T02:08:22.688Z · job · AaKJwvnD0ocfwyPNllPg · GATE_PASSED · PR #72: ci passed, the gate is OK, no new issues
+2026-12-22T02:08:28.285Z · job · AaKJwvnD0ocfwyPNllPg · MERGED · PR #72 https://github.com/PranavAga/prl-citizen-frontend/pull/72 merged (squash); merge commit 49ef5dd578
+2026-12-22T02:08:29.510Z · job · AaKJwvnD0ocfwyPNllPg · cleanup · deleted night/AaKJwvnD0ocfwyPNllPg on origin
+2026-12-22T02:08:30.609Z · job · AaKJwvnD0ocfwyPNllPg · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPg
+2026-12-22T02:08:54.275Z · job · AaKJ6gEtxaliKM4HeQhJ · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\199 on night/AaKJ6gEtxaliKM4HeQhJ, base 49ef5dd578
+2026-12-22T02:11:12.283Z · crew · - · heartbeat · alive
+2026-12-22T02:12:01.930Z · tirion · AaKJ6gEQxaliKM4HeQgu · exit · tirion fix-AaKJ6gEQxaliKM4HeQgu-a2: exit 1 in 342 s, 15 model requests, 14 tool calls, 173694 in / 1632 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:12:01.931Z · gatekeeper · AaKJ6gEQxaliKM4HeQgu · check · attempt 2 not checked: tirion exited with code 1
+2026-12-22T02:12:02.000Z · job · AaKJ6gEQxaliKM4HeQgu · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gEQxaliKM4HeQgu-a2.diff
+2026-12-22T02:12:02.695Z · job · AaKJ6gEQxaliKM4HeQgu · cleanup · deleted the local branch night/AaKJ6gEQxaliKM4HeQgu
+2026-12-22T02:12:02.701Z · job · AaKJ6gEQxaliKM4HeQgu · ABANDONED · tirion exited with code 1
+2026-12-22T02:12:02.706Z · job · AaKJ6gEtxaliKM4HeQhJ · FIXING · fix attempt 1 started
+2026-12-22T02:12:03.146Z · tirion · AaKJ6gEtxaliKM4HeQhJ · start · tirion fix-AaKJ6gEtxaliKM4HeQhJ-a1 started
+2026-12-22T02:12:24.396Z · job · AaKJ6gBxxaliKM4HeQgV · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\202 on night/AaKJ6gBxxaliKM4HeQgV, base 49ef5dd578
+2026-12-22T02:13:37.848Z · tirion · AaKJ6gEtxaliKM4HeQhJ · exit · tirion fix-AaKJ6gEtxaliKM4HeQhJ-a1: exit 0 in 95 s, 4 model requests, 3 tool calls, 37025 in / 331 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:13:38.305Z · job · AaKJ6gEtxaliKM4HeQhJ · FIXED · fix attempt 1 finished
+2026-12-22T02:16:13.457Z · scout · - · rescan · rescan due
+2026-12-22T02:18:01.955Z · crew · - · heartbeat · alive
+2026-12-22T02:18:28.167Z · scout · AaKJwvnD0ocfwyPNllPh · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T02:20:05.879Z · gatekeeper · AaKJ6gEtxaliKM4HeQhJ · check · attempt 1: every check passed after scope 228 ms, size 85 ms, whitespace 84 ms, eslint 6194 ms, tsc 7710 ms, jest 353903 ms, counts 19216 ms, line 0 ms
+2026-12-22T02:20:14.401Z · scout · AaKJ6gEdxaliKM4HeQgx · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "The type assertions `as PartyType`, `as AWPApplicationType`, and `as AWPApplicationReason` are removed by this rule. However, the parameter types in the inferred functio
+2026-12-22T02:20:23.673Z · skeptic · AaKJ6gEtxaliKM4HeQhJ · allow · allow: The diff only replaces string concatenation with a template literal that builds the exact same string. (9277 ms)
+2026-12-22T02:20:24.681Z · job · AaKJ6gEtxaliKM4HeQhJ · TESTED · local checks passed (scope 228 ms, size 85 ms, whitespace 84 ms, eslint 6194 ms, tsc 7710 ms, jest 353903 ms, counts 19216 ms, line 0 ms); committed 2e196498fe
+2026-12-22T02:20:24.687Z · job · AaKJ6gEtxaliKM4HeQhJ · REVIEWED · the Skeptic found no behaviour change (The diff only replaces string concatenation with a template literal that builds the exact same string.)
+2026-12-22T02:20:24.790Z · job · AaKJ6gBxxaliKM4HeQgV · FIXING · fix attempt 1 started
+2026-12-22T02:20:30.583Z · scout · AaKJ6gEdxaliKM4HeQgy · triage · SAFE in 6910 ms, 31 output tokens: This assertion removes a redundant type cast without changing runtime behavior.
+2026-12-22T02:20:32.067Z · tirion · AaKJ6gBxxaliKM4HeQgV · start · tirion fix-AaKJ6gBxxaliKM4HeQgV-a1 started
+2026-12-22T02:20:35.109Z · job · AaKJ6gEtxaliKM4HeQhJ · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhJ: origin nothing -> 2e196498fe
+2026-12-22T02:20:40.360Z · job · AaKJ6gEtxaliKM4HeQhJ · PR_OPEN · opened PR #73 https://github.com/PranavAga/prl-citizen-frontend/pull/73
+2026-12-22T02:20:40.641Z · job · AaKJ6gEtxaliKM4HeQhJ · SONAR_PENDING · waiting for CI and SonarQube on PR #73 at 2e196498fe
+2026-12-22T02:20:43.963Z · sonar · AaKJ6gEtxaliKM4HeQhJ · waiting · PR #73: ci pending
+2026-12-22T02:20:52.734Z · scout · AaKJ6f_ExaliKM4HeQgF · triage · invalid answer: does not match the schema: { "est_lines": 1, "reason": "The type assertion to `never` is unnecessary because the inferred type of the object literal already does not overlap with any valid values accepted by the generic arr
+2026-12-22T02:22:02.241Z · scout · AaKJ6f_ExaliKM4HeQgH · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "SKIP: The `as never` assertion on line 268 is unnecessary because the object literal `{ propertyName: ..., errorType: ... }` is fully compatible with the array's element t
+2026-12-22T02:22:07.243Z · master · - · incident · master is red (CI failure): run 50951112986 https://github.com/PranavAga/prl-citizen-frontend/actions/runs/50951112986 at 49ef5dd578; the crew labels instead of merging from now on; suspects since the last green commit: AaKJwvnD0ocfwyPNllPg (PR #72, 49ef5dd578)
+2026-12-22T02:22:59.533Z · crew · - · heartbeat · alive
+2026-12-22T02:23:15.532Z · scout · AaKJ6f9TxaliKM4HeQff · triage · SAFE in 73211 ms, 57 output tokens: The type assertion on line 38 is unnecessary because getDataShape returns a value compatible with C100RebuildPartyDetails, so removing it maintains behavior while fixing the rule violation.
+2026-12-22T02:23:15.674Z · scout · - · scan · scan done: seen 200, queued 3, recovered 0, skipped triage-invalid=3, deferred already-attempted=136 file-busy=56 queue-full=2, 5 triage call(s) in 286.1 s
+2026-12-22T02:24:13.294Z · job · AaKJ6gEtxaliKM4HeQhJ · GATE_PASSED · PR #73: ci passed, the gate is OK, no new issues
+2026-12-22T02:24:14.091Z · job · AaKJ6gEtxaliKM4HeQhJ · label · the crew is in label-only mode now (master is red): labelling PR #73 instead of merging
+2026-12-22T02:24:18.462Z · job · AaKJ6gEtxaliKM4HeQhJ · LABELLED · PR #73 labelled ready-for-morning; branch night/AaKJ6gEtxaliKM4HeQhJ kept
+2026-12-22T02:24:44.482Z · job · AaKJ6gBnxaliKM4HeQgT · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\203 on night/AaKJ6gBnxaliKM4HeQgT, base 49ef5dd578
+2026-12-22T02:27:40.777Z · tirion · AaKJ6gBxxaliKM4HeQgV · exit · tirion fix-AaKJ6gBxxaliKM4HeQgV-a1: exit 0 in 429 s, 9 model requests, 8 tool calls, 95797 in / 1823 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:27:41.012Z · fixer · AaKJ6gBxxaliKM4HeQgV · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/tasklistresponse/proceedings/ProceedingDetailsMapper.ts: SyntaxError: '}' expected. (218:1))
+2026-12-22T02:27:41.019Z · job · AaKJ6gBxxaliKM4HeQgV · FIXED · fix attempt 1 finished
+2026-12-22T02:27:51.192Z · gatekeeper · AaKJ6gBxxaliKM4HeQgV · check · eslint failed after scope 143 ms, size 54 ms, whitespace 53 ms, eslint 9916 ms
+2026-12-22T02:27:51.198Z · job · AaKJ6gBxxaliKM4HeQgV · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:27:51.203Z · job · AaKJ6gBxxaliKM4HeQgV · FIXING · fix attempt 2 started
+2026-12-22T02:27:51.464Z · tirion · AaKJ6gBxxaliKM4HeQgV · start · tirion fix-AaKJ6gBxxaliKM4HeQgV-a2 started
+2026-12-22T02:27:59.533Z · crew · - · heartbeat · alive
+2026-12-22T02:29:43.236Z · tirion · AaKJ6gBxxaliKM4HeQgV · exit · tirion fix-AaKJ6gBxxaliKM4HeQgV-a2: exit 0 in 112 s, 3 model requests, 2 tool calls, 28417 in / 466 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:29:43.472Z · job · AaKJ6gBxxaliKM4HeQgV · FIXED · fix attempt 2 finished
+2026-12-22T02:29:43.725Z · gatekeeper · AaKJ6gBxxaliKM4HeQgV · check · whitespace failed after scope 139 ms, size 52 ms, whitespace 53 ms
+2026-12-22T02:29:43.790Z · job · AaKJ6gBxxaliKM4HeQgV · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gBxxaliKM4HeQgV-a2.diff
+2026-12-22T02:29:44.494Z · job · AaKJ6gBxxaliKM4HeQgV · cleanup · deleted the local branch night/AaKJ6gBxxaliKM4HeQgV
+2026-12-22T02:29:44.500Z · job · AaKJ6gBxxaliKM4HeQgV · ABANDONED · whitespace failed: the change differs from the Fixer's own, beyond whitespace (prettier or something else edited it)
+2026-12-22T02:29:44.506Z · job · AaKJ6gBnxaliKM4HeQgT · FIXING · fix attempt 1 started
+2026-12-22T02:29:44.988Z · tirion · AaKJ6gBnxaliKM4HeQgT · start · tirion fix-AaKJ6gBnxaliKM4HeQgT-a1 started
+2026-12-22T02:30:05.113Z · job · AaKJwvnD0ocfwyPNllPh · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\207 on night/AaKJwvnD0ocfwyPNllPh, base 49ef5dd578
+2026-12-22T02:31:10.756Z · tirion · AaKJ6gBnxaliKM4HeQgT · exit · tirion fix-AaKJ6gBnxaliKM4HeQgT-a1: exit 0 in 86 s, 3 model requests, 2 tool calls, 28127 in / 285 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:31:11.003Z · job · AaKJ6gBnxaliKM4HeQgT · FIXED · fix attempt 1 finished
+2026-12-22T02:31:11.258Z · gatekeeper · AaKJ6gBnxaliKM4HeQgT · check · whitespace failed after scope 138 ms, size 55 ms, whitespace 53 ms
+2026-12-22T02:31:11.265Z · job · AaKJ6gBnxaliKM4HeQgT · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:31:11.270Z · job · AaKJ6gBnxaliKM4HeQgT · FIXING · fix attempt 2 started
+2026-12-22T02:31:11.547Z · tirion · AaKJ6gBnxaliKM4HeQgT · start · tirion fix-AaKJ6gBnxaliKM4HeQgT-a2 started
+2026-12-22T02:31:12.292Z · scout · - · rescan · rescan due
+2026-12-22T02:31:18.581Z · scout · AaKJ6gEtxaliKM4HeQhK · triage · SAFE in 4604 ms, 23 output tokens: SKIP
+2026-12-22T02:32:05.894Z · scout · AaKJ6gBNxaliKM4HeQgQ · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "SKIP: Using `as C100OrderTypeInterface` here could change the runtime value if the object does not satisfy the interface (which is possible when using `{} as T`), so it is
+2026-12-22T02:32:36.357Z · scout · AaKJ6f9HxaliKM4HeQfe · triage · invalid answer: does not match the schema: { "est_lines": 0, "reason": "The rule prohibits assertions that do not change the type. Since removing `as C100RebuildPartyDetails` could alter overload resolution or literal types in a strict environ
+2026-12-22T02:32:36.374Z · scout · - · scan · scan done: seen 200, queued 1, recovered 0, skipped triage-invalid=2, deferred already-attempted=142 file-busy=55, 3 triage call(s) in 82.4 s
+2026-12-22T02:32:59.540Z · crew · - · heartbeat · alive
+2026-12-22T02:36:53.313Z · tirion · AaKJ6gBnxaliKM4HeQgT · exit · tirion fix-AaKJ6gBnxaliKM4HeQgT-a2: exit 1 in 342 s, 15 model requests, 13 tool calls, 176404 in / 1451 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:36:53.313Z · gatekeeper · AaKJ6gBnxaliKM4HeQgT · check · attempt 2 not checked: tirion exited with code 1
+2026-12-22T02:36:53.380Z · job · AaKJ6gBnxaliKM4HeQgT · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gBnxaliKM4HeQgT-a2.diff
+2026-12-22T02:36:54.058Z · job · AaKJ6gBnxaliKM4HeQgT · cleanup · deleted the local branch night/AaKJ6gBnxaliKM4HeQgT
+2026-12-22T02:36:54.065Z · job · AaKJ6gBnxaliKM4HeQgT · ABANDONED · tirion exited with code 1
+2026-12-22T02:36:54.072Z · job · AaKJwvnD0ocfwyPNllPh · FIXING · fix attempt 1 started
+2026-12-22T02:36:54.533Z · tirion · AaKJwvnD0ocfwyPNllPh · start · tirion fix-AaKJwvnD0ocfwyPNllPh-a1 started
+2026-12-22T02:37:16.844Z · job · AaKJ6gEdxaliKM4HeQgy · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\208 on night/AaKJ6gEdxaliKM4HeQgy, base 49ef5dd578
+2026-12-22T02:37:59.541Z · crew · - · heartbeat · alive
+2026-12-22T02:38:20.399Z · tirion · AaKJwvnD0ocfwyPNllPh · exit · tirion fix-AaKJwvnD0ocfwyPNllPh-a1: exit 0 in 86 s, 3 model requests, 2 tool calls, 28042 in / 297 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:38:20.829Z · job · AaKJwvnD0ocfwyPNllPh · FIXED · fix attempt 1 finished
+2026-12-22T02:43:00.638Z · crew · - · heartbeat · alive
+2026-12-22T02:45:08.617Z · gatekeeper · AaKJwvnD0ocfwyPNllPh · check · attempt 1: every check passed after scope 143 ms, size 55 ms, whitespace 54 ms, eslint 6170 ms, tsc 7317 ms, jest 370560 ms, counts 23444 ms, line 38 ms
+2026-12-22T02:45:33.336Z · skeptic · AaKJwvnD0ocfwyPNllPh · allow · allow: The diff only replaces the global parseInt with Number.parseInt without changing any arguments or logic. (21857 ms)
+2026-12-22T02:45:36.452Z · job · AaKJwvnD0ocfwyPNllPh · TESTED · local checks passed (scope 143 ms, size 55 ms, whitespace 54 ms, eslint 6170 ms, tsc 7317 ms, jest 370560 ms, counts 23444 ms, line 38 ms); committed 7d9cfb5edf
+2026-12-22T02:45:36.457Z · job · AaKJwvnD0ocfwyPNllPh · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt with Number.parseInt without changing any arguments or logic.)
+2026-12-22T02:45:36.462Z · job · AaKJ6gEdxaliKM4HeQgy · FIXING · fix attempt 1 started
+2026-12-22T02:45:44.600Z · tirion · AaKJ6gEdxaliKM4HeQgy · start · tirion fix-AaKJ6gEdxaliKM4HeQgy-a1 started
+2026-12-22T02:45:47.799Z · job · AaKJwvnD0ocfwyPNllPh · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPh: origin nothing -> 7d9cfb5edf
+2026-12-22T02:45:53.671Z · job · AaKJwvnD0ocfwyPNllPh · PR_OPEN · opened PR #74 https://github.com/PranavAga/prl-citizen-frontend/pull/74
+2026-12-22T02:45:53.883Z · job · AaKJwvnD0ocfwyPNllPh · SONAR_PENDING · waiting for CI and SonarQube on PR #74 at 7d9cfb5edf
+2026-12-22T02:45:57.739Z · sonar · AaKJwvnD0ocfwyPNllPh · waiting · PR #74: ci pending
+2026-12-22T02:46:12.304Z · scout · - · rescan · rescan due
+2026-12-22T02:46:14.195Z · scout · - · scan · scan done: seen 200, queued 0, recovered 0, skipped none, deferred already-attempted=145 file-busy=55, 0 triage call(s) in 0.0 s
+2026-12-22T02:47:59.552Z · crew · - · heartbeat · alive
+2026-12-22T02:48:10.700Z · tirion · AaKJ6gEdxaliKM4HeQgy · exit · tirion fix-AaKJ6gEdxaliKM4HeQgy-a1: exit 0 in 146 s, 4 model requests, 3 tool calls, 38586 in / 524 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:48:10.940Z · fixer · AaKJ6gEdxaliKM4HeQgy · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/applicationWithinProceedingsSequence.ts: SyntaxError: ')' expected. (198:9))
+2026-12-22T02:48:10.947Z · job · AaKJ6gEdxaliKM4HeQgy · FIXED · fix attempt 1 finished
+2026-12-22T02:48:16.983Z · gatekeeper · AaKJ6gEdxaliKM4HeQgy · check · eslint failed after scope 139 ms, size 53 ms, whitespace 53 ms, eslint 5785 ms
+2026-12-22T02:48:16.990Z · job · AaKJ6gEdxaliKM4HeQgy · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:48:16.995Z · job · AaKJ6gEdxaliKM4HeQgy · FIXING · fix attempt 2 started
+2026-12-22T02:48:17.250Z · tirion · AaKJ6gEdxaliKM4HeQgy · start · tirion fix-AaKJ6gEdxaliKM4HeQgy-a2 started
+2026-12-22T02:49:25.986Z · tirion · AaKJ6gEdxaliKM4HeQgy · exit · tirion fix-AaKJ6gEdxaliKM4HeQgy-a2: exit 0 in 69 s, 3 model requests, 2 tool calls, 28094 in / 232 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:49:26.173Z · fixer · AaKJ6gEdxaliKM4HeQgy · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/applicationWithinProceedingsSequence.ts: SyntaxError: Property assignment expected. (197:11))
+2026-12-22T02:49:26.180Z · job · AaKJ6gEdxaliKM4HeQgy · FIXED · fix attempt 2 finished
+2026-12-22T02:49:26.819Z · job · AaKJwvnD0ocfwyPNllPh · GATE_PASSED · PR #74: ci passed, the gate is OK, no new issues
+2026-12-22T02:49:27.401Z · job · AaKJwvnD0ocfwyPNllPh · label · the crew is in label-only mode now (master is red): labelling PR #74 instead of merging
+2026-12-22T02:49:31.316Z · job · AaKJwvnD0ocfwyPNllPh · LABELLED · PR #74 labelled ready-for-morning; branch night/AaKJwvnD0ocfwyPNllPh kept
+2026-12-22T02:49:31.646Z · gatekeeper · AaKJ6gEdxaliKM4HeQgy · check · eslint failed after scope 141 ms, size 51 ms, whitespace 55 ms, eslint 5210 ms
+2026-12-22T02:49:31.710Z · job · AaKJ6gEdxaliKM4HeQgy · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gEdxaliKM4HeQgy-a2.diff
+2026-12-22T02:49:32.959Z · job · AaKJ6gEdxaliKM4HeQgy · cleanup · deleted the local branch night/AaKJ6gEdxaliKM4HeQgy
+2026-12-22T02:49:32.976Z · job · AaKJ6gEdxaliKM4HeQgy · ABANDONED · eslint failed:   197:10  error  Parsing error: Property assignment expected
+2026-12-22T02:49:45.813Z · job · AaKJ6f9TxaliKM4HeQff · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\211 on night/AaKJ6f9TxaliKM4HeQff, base 49ef5dd578
+2026-12-22T02:49:45.828Z · job · AaKJ6f9TxaliKM4HeQff · FIXING · fix attempt 1 started
+2026-12-22T02:49:45.909Z · job · AaKJ6gEtxaliKM4HeQhK · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\212 on night/AaKJ6gEtxaliKM4HeQhK, base 49ef5dd578
+2026-12-22T02:49:46.107Z · tirion · AaKJ6f9TxaliKM4HeQff · start · tirion fix-AaKJ6f9TxaliKM4HeQff-a1 started
+2026-12-22T02:51:24.269Z · tirion · AaKJ6f9TxaliKM4HeQff · exit · tirion fix-AaKJ6f9TxaliKM4HeQff-a1: exit 0 in 98 s, 4 model requests, 3 tool calls, 38050 in / 361 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:51:24.492Z · job · AaKJ6f9TxaliKM4HeQff · FIXED · fix attempt 1 finished
+2026-12-22T02:51:37.518Z · gatekeeper · AaKJ6f9TxaliKM4HeQff · check · tsc failed after scope 139 ms, size 55 ms, whitespace 53 ms, eslint 5564 ms, tsc 7205 ms
+2026-12-22T02:51:37.527Z · job · AaKJ6f9TxaliKM4HeQff · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:51:37.532Z · job · AaKJ6f9TxaliKM4HeQff · FIXING · fix attempt 2 started
+2026-12-22T02:51:37.787Z · tirion · AaKJ6f9TxaliKM4HeQff · start · tirion fix-AaKJ6f9TxaliKM4HeQff-a2 started
+2026-12-22T02:52:59.562Z · crew · - · heartbeat · alive
+2026-12-22T02:57:10.697Z · tirion · AaKJ6f9TxaliKM4HeQff · exit · tirion fix-AaKJ6f9TxaliKM4HeQff-a2: exit 0 in 333 s, 9 model requests, 7 tool calls, 98070 in / 1653 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:57:10.888Z · fixer · AaKJ6f9TxaliKM4HeQff · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/steps/c100-rebuild/other-person-details/address/select/SelectAddressPostController.ts: SyntaxError: ',' expected. (31:45))
+2026-12-22T02:57:10.895Z · job · AaKJ6f9TxaliKM4HeQff · FIXED · fix attempt 2 finished
+2026-12-22T02:57:16.306Z · gatekeeper · AaKJ6f9TxaliKM4HeQff · check · eslint failed after scope 142 ms, size 52 ms, whitespace 53 ms, eslint 5158 ms
+2026-12-22T02:57:16.369Z · job · AaKJ6f9TxaliKM4HeQff · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6f9TxaliKM4HeQff-a2.diff
+2026-12-22T02:57:16.999Z · job · AaKJ6f9TxaliKM4HeQff · cleanup · deleted the local branch night/AaKJ6f9TxaliKM4HeQff
+2026-12-22T02:57:17.005Z · job · AaKJ6f9TxaliKM4HeQff · ABANDONED · eslint failed:   31:44  error  Parsing error: ',' expected
+2026-12-22T02:57:17.011Z · job · AaKJ6gEtxaliKM4HeQhK · FIXING · fix attempt 1 started
+2026-12-22T02:57:17.388Z · tirion · AaKJ6gEtxaliKM4HeQhK · start · tirion fix-AaKJ6gEtxaliKM4HeQhK-a1 started
+2026-12-22T02:57:59.575Z · crew · - · heartbeat · alive
+2026-12-22T02:58:20.653Z · tirion · AaKJ6gEtxaliKM4HeQhK · exit · tirion fix-AaKJ6gEtxaliKM4HeQhK-a1: exit 0 in 63 s, 3 model requests, 2 tool calls, 27313 in / 198 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:58:20.901Z · fixer · AaKJ6gEtxaliKM4HeQhK · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/app/case/CosApiClient.ts: SyntaxError: ',' expected. (456:91))
+2026-12-22T02:58:20.910Z · job · AaKJ6gEtxaliKM4HeQhK · FIXED · fix attempt 1 finished
+2026-12-22T02:58:26.537Z · gatekeeper · AaKJ6gEtxaliKM4HeQhK · check · eslint failed after scope 247 ms, size 77 ms, whitespace 64 ms, eslint 5233 ms
+2026-12-22T02:58:26.543Z · job · AaKJ6gEtxaliKM4HeQhK · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T02:58:26.548Z · job · AaKJ6gEtxaliKM4HeQhK · FIXING · fix attempt 2 started
+2026-12-22T02:58:26.810Z · tirion · AaKJ6gEtxaliKM4HeQhK · start · tirion fix-AaKJ6gEtxaliKM4HeQhK-a2 started
+2026-12-22T02:59:32.099Z · tirion · AaKJ6gEtxaliKM4HeQhK · exit · tirion fix-AaKJ6gEtxaliKM4HeQhK-a2: exit 0 in 65 s, 3 model requests, 2 tool calls, 27424 in / 215 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T02:59:32.375Z · job · AaKJ6gEtxaliKM4HeQhK · FIXED · fix attempt 2 finished
+2026-12-22T03:01:27.974Z · scout · - · rescan · rescan due
+2026-12-22T03:01:33.663Z · crew · - · master-watch · failed: gh run list --repo PranavAga/prl-citizen-frontend --branch master --workflow ci.yml --json databaseId,headSha,status,conclusion,event --limit 10: timed out after 60000 ms
+2026-12-22T03:03:01.401Z · crew · - · heartbeat · alive
+2026-12-22T03:03:02.246Z · scout · AaKJwvnD0ocfwyPNllPi · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T03:03:02.307Z · scout · - · scan · scan done: seen 200, queued 1, recovered 0, skipped none, deferred already-attempted=145 file-busy=54, 0 triage call(s) in 0.0 s
+2026-12-22T03:04:23.923Z · crew · AaKJwvnD0ocfwyPNllPi · incident · the workflow failed: git worktree add -b night/AaKJwvnD0ocfwyPNllPi C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\215 49ef5dd578defe059dafe63beb301fff979954bb: timed out after 60000 ms
+2026-12-22T03:04:24.415Z · job · AaKJwvnD0ocfwyPNllPi · ABANDONED · the workflow failed: git worktree add -b night/AaKJwvnD0ocfwyPNllPi C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\215 49ef5dd578defe059dafe63beb301fff979954bb: timed out after 60000 ms
+2026-12-22T03:04:24.419Z · breaker · AaKJwvnD0ocfwyPNllPi · trip · 3 failures in a row; paused until 2026-12-22T03:34:24.419Z
+2026-12-22T03:07:24.725Z · gatekeeper · AaKJ6gEtxaliKM4HeQhK · check · attempt 2: every check passed after scope 139 ms, size 51 ms, whitespace 52 ms, eslint 5729 ms, tsc 7257 ms, jest 396306 ms, counts 62804 ms, line 0 ms
+2026-12-22T03:07:46.889Z · skeptic · AaKJ6gEtxaliKM4HeQhK · allow · allow: The diff only replaces the string concatenation operator with an equivalent template literal as described, preserving runtime behavior. (21206 ms)
+2026-12-22T03:07:48.129Z · job · AaKJ6gEtxaliKM4HeQhK · TESTED · local checks passed (scope 139 ms, size 51 ms, whitespace 52 ms, eslint 5729 ms, tsc 7257 ms, jest 396306 ms, counts 62804 ms, line 0 ms); committed 96c31a71e1
+2026-12-22T03:07:48.135Z · job · AaKJ6gEtxaliKM4HeQhK · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the string concatenation operator with an equivalent template literal as described, preserving runtime behavior.)
+2026-12-22T03:07:54.441Z · job · AaKJ6gEtxaliKM4HeQhK · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhK: origin nothing -> 96c31a71e1
+2026-12-22T03:07:59.253Z · job · AaKJ6gEtxaliKM4HeQhK · PR_OPEN · opened PR #75 https://github.com/PranavAga/prl-citizen-frontend/pull/75
+2026-12-22T03:07:59.314Z · job · AaKJ6gEtxaliKM4HeQhK · SONAR_PENDING · waiting for CI and SonarQube on PR #75 at 96c31a71e1
+2026-12-22T03:08:01.408Z · crew · - · heartbeat · alive
+2026-12-22T03:08:01.775Z · sonar · AaKJ6gEtxaliKM4HeQhK · waiting · PR #75: ci pending
+2026-12-22T03:11:30.004Z · job · AaKJ6gEtxaliKM4HeQhK · GATE_PASSED · PR #75: ci passed, the gate is OK, no new issues
+2026-12-22T03:11:30.633Z · job · AaKJ6gEtxaliKM4HeQhK · label · the crew is in label-only mode now (master is red): labelling PR #75 instead of merging
+2026-12-22T03:11:34.752Z · job · AaKJ6gEtxaliKM4HeQhK · LABELLED · PR #75 labelled ready-for-morning; branch night/AaKJ6gEtxaliKM4HeQhK kept
+2026-12-22T03:13:01.422Z · crew · - · heartbeat · alive
+2026-12-22T03:16:27.979Z · scout · - · rescan · rescan due
+2026-12-22T03:16:30.142Z · scout · AaKJwvnD0ocfwyPNllPj · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T03:16:38.998Z · scout · AaKJ6gEtxaliKM4HeQhM · triage · SAFE in 8787 ms, 41 output tokens: The string concatenation can be safely converted to a template literal without changing behavior.
+2026-12-22T03:16:39.024Z · scout · - · scan · scan done: seen 200, queued 2, recovered 0, skipped none, deferred already-attempted=146 file-busy=52, 1 triage call(s) in 8.8 s
+2026-12-22T03:18:01.435Z · crew · - · heartbeat · alive
+2026-12-22T03:23:01.448Z · crew · - · heartbeat · alive
+2026-12-22T03:28:01.450Z · crew · - · heartbeat · alive
+2026-12-22T03:31:27.983Z · scout · - · rescan · rescan due
+2026-12-22T03:31:30.358Z · scout · - · scan · scan done: seen 200, queued 0, recovered 0, skipped none, deferred already-attempted=148 file-busy=52, 0 triage call(s) in 0.0 s
+2026-12-22T03:33:01.459Z · crew · - · heartbeat · alive
+2026-12-22T03:34:24.421Z · breaker · - · resume · pause is over; carrying on
+2026-12-22T03:35:53.026Z · job · AaKJ6gEtxaliKM4HeQhM · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\217 on night/AaKJ6gEtxaliKM4HeQhM, base 49ef5dd578
+2026-12-22T03:35:53.051Z · job · AaKJ6gEtxaliKM4HeQhM · FIXING · fix attempt 1 started
+2026-12-22T03:35:53.581Z · job · AaKJwvnD0ocfwyPNllPj · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\216 on night/AaKJwvnD0ocfwyPNllPj, base 49ef5dd578
+2026-12-22T03:35:53.678Z · tirion · AaKJ6gEtxaliKM4HeQhM · start · tirion fix-AaKJ6gEtxaliKM4HeQhM-a1 started
+2026-12-22T03:37:31.484Z · tirion · AaKJ6gEtxaliKM4HeQhM · exit · tirion fix-AaKJ6gEtxaliKM4HeQhM-a1: exit 0 in 98 s, 3 model requests, 2 tool calls, 27498 in / 210 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T03:37:32.334Z · job · AaKJ6gEtxaliKM4HeQhM · FIXED · fix attempt 1 finished
+2026-12-22T03:38:01.462Z · crew · - · heartbeat · alive
+2026-12-22T03:42:58.932Z · gatekeeper · AaKJ6gEtxaliKM4HeQhM · check · attempt 1: every check passed after scope 302 ms, size 111 ms, whitespace 116 ms, eslint 27848 ms, tsc 17686 ms, jest 237996 ms, counts 42523 ms, line 0 ms
+2026-12-22T03:43:01.469Z · crew · - · heartbeat · alive
+2026-12-22T03:43:11.821Z · skeptic · AaKJ6gEtxaliKM4HeQhM · allow · allow: The diff replaces a string concatenation with an equivalent template literal, preserving the exact runtime behavior. (12148 ms)
+2026-12-22T03:43:13.007Z · job · AaKJ6gEtxaliKM4HeQhM · TESTED · local checks passed (scope 302 ms, size 111 ms, whitespace 116 ms, eslint 27848 ms, tsc 17686 ms, jest 237996 ms, counts 42523 ms, line 0 ms); committed a4b1f8b6ba
+2026-12-22T03:43:13.016Z · job · AaKJ6gEtxaliKM4HeQhM · REVIEWED · the Skeptic found no behaviour change (The diff replaces a string concatenation with an equivalent template literal, preserving the exact runtime behavior.)
+2026-12-22T03:43:13.026Z · job · AaKJwvnD0ocfwyPNllPj · FIXING · fix attempt 1 started
+2026-12-22T03:43:14.142Z · tirion · AaKJwvnD0ocfwyPNllPj · start · tirion fix-AaKJwvnD0ocfwyPNllPj-a1 started
+2026-12-22T03:43:19.228Z · job · AaKJ6gEtxaliKM4HeQhM · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhM: origin nothing -> a4b1f8b6ba
+2026-12-22T03:43:27.816Z · job · AaKJ6gEtxaliKM4HeQhM · PR_OPEN · opened PR #76 https://github.com/PranavAga/prl-citizen-frontend/pull/76
+2026-12-22T03:43:28.056Z · job · AaKJ6gEtxaliKM4HeQhM · SONAR_PENDING · waiting for CI and SonarQube on PR #76 at a4b1f8b6ba
+2026-12-22T03:43:32.345Z · sonar · AaKJ6gEtxaliKM4HeQhM · waiting · PR #76: ci pending
+2026-12-22T03:46:27.994Z · scout · - · rescan · rescan due
+2026-12-22T03:46:30.395Z · scout · - · scan · scan done: seen 200, queued 0, recovered 0, skipped none, deferred already-attempted=148 file-busy=52, 0 triage call(s) in 0.0 s
+2026-12-22T03:46:51.068Z · tirion · AaKJwvnD0ocfwyPNllPj · exit · tirion fix-AaKJwvnD0ocfwyPNllPj-a1: exit 0 in 217 s, 4 model requests, 3 tool calls, 37592 in / 547 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T03:46:52.046Z · job · AaKJwvnD0ocfwyPNllPj · FIXED · fix attempt 1 finished
+2026-12-22T03:47:08.518Z · job · AaKJ6gEtxaliKM4HeQhM · GATE_PASSED · PR #76: ci passed, the gate is OK, no new issues
+2026-12-22T03:47:09.734Z · job · AaKJ6gEtxaliKM4HeQhM · label · the crew is in label-only mode now (master is red): labelling PR #76 instead of merging
+2026-12-22T03:47:17.378Z · job · AaKJ6gEtxaliKM4HeQhM · LABELLED · PR #76 labelled ready-for-morning; branch night/AaKJ6gEtxaliKM4HeQhM kept
+2026-12-22T03:48:01.474Z · crew · - · heartbeat · alive
+2026-12-22T03:51:36.397Z · gatekeeper · AaKJwvnD0ocfwyPNllPj · check · attempt 1: every check passed after scope 351 ms, size 138 ms, whitespace 129 ms, eslint 15440 ms, tsc 17684 ms, jest 236328 ms, counts 14266 ms, line 1 ms
+2026-12-22T03:51:51.334Z · skeptic · AaKJwvnD0ocfwyPNllPj · allow · allow: The diff only replaces the global parseInt function with Number.parseInt as instructed, without modifying the arguments or logic. (14208 ms)
+2026-12-22T03:51:52.220Z · job · AaKJwvnD0ocfwyPNllPj · TESTED · local checks passed (scope 351 ms, size 138 ms, whitespace 129 ms, eslint 15440 ms, tsc 17684 ms, jest 236328 ms, counts 14266 ms, line 1 ms); committed 36bf9cb339
+2026-12-22T03:51:52.230Z · job · AaKJwvnD0ocfwyPNllPj · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt function with Number.parseInt as instructed, without modifying the arguments or logic.)
+2026-12-22T03:51:57.630Z · job · AaKJwvnD0ocfwyPNllPj · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPj: origin nothing -> 36bf9cb339
+2026-12-22T03:52:04.779Z · job · AaKJwvnD0ocfwyPNllPj · PR_OPEN · opened PR #77 https://github.com/PranavAga/prl-citizen-frontend/pull/77
+2026-12-22T03:52:04.931Z · job · AaKJwvnD0ocfwyPNllPj · SONAR_PENDING · waiting for CI and SonarQube on PR #77 at 36bf9cb339
+2026-12-22T03:52:08.349Z · sonar · AaKJwvnD0ocfwyPNllPj · waiting · PR #77: ci pending
+2026-12-22T03:53:01.485Z · crew · - · heartbeat · alive
+2026-12-22T03:55:45.241Z · job · AaKJwvnD0ocfwyPNllPj · GATE_PASSED · PR #77: ci passed, the gate is OK, no new issues
+2026-12-22T03:55:45.987Z · job · AaKJwvnD0ocfwyPNllPj · label · the crew is in label-only mode now (master is red): labelling PR #77 instead of merging
+2026-12-22T03:55:51.606Z · job · AaKJwvnD0ocfwyPNllPj · LABELLED · PR #77 labelled ready-for-morning; branch night/AaKJwvnD0ocfwyPNllPj kept
+2026-12-22T03:58:01.498Z · crew · - · heartbeat · alive
+2026-12-22T04:01:28.007Z · scout · - · rescan · rescan due
+2026-12-22T04:01:30.420Z · scout · AaKJwvnD0ocfwyPNllPk · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T04:01:47.631Z · scout · AaKJ6gEtxaliKM4HeQhN · triage · SAFE in 17042 ms, 45 output tokens: The fix replaces string concatenation with a template literal to build the URL, which does not change behavior and is a mechanical change.
+2026-12-22T04:01:47.686Z · scout · - · scan · scan done: seen 200, queued 2, recovered 0, skipped none, deferred already-attempted=148 file-busy=50, 1 triage call(s) in 17.0 s
+2026-12-22T04:02:12.995Z · job · AaKJwvnD0ocfwyPNllPk · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\218 on night/AaKJwvnD0ocfwyPNllPk, base 49ef5dd578
+2026-12-22T04:02:13.017Z · job · AaKJwvnD0ocfwyPNllPk · FIXING · fix attempt 1 started
+2026-12-22T04:02:13.616Z · tirion · AaKJwvnD0ocfwyPNllPk · start · tirion fix-AaKJwvnD0ocfwyPNllPk-a1 started
+2026-12-22T04:02:19.377Z · job · AaKJ6gEtxaliKM4HeQhN · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\219 on night/AaKJ6gEtxaliKM4HeQhN, base 49ef5dd578
+2026-12-22T04:03:01.510Z · crew · - · heartbeat · alive
+2026-12-22T04:04:52.021Z · tirion · AaKJwvnD0ocfwyPNllPk · exit · tirion fix-AaKJwvnD0ocfwyPNllPk-a1: exit 0 in 158 s, 3 model requests, 2 tool calls, 27672 in / 264 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:04:53.040Z · job · AaKJwvnD0ocfwyPNllPk · FIXED · fix attempt 1 finished
+2026-12-22T04:08:01.800Z · crew · - · heartbeat · alive
+2026-12-22T04:10:28.586Z · gatekeeper · AaKJwvnD0ocfwyPNllPk · check · attempt 1: every check passed after scope 319 ms, size 148 ms, whitespace 138 ms, eslint 15362 ms, tsc 17252 ms, jest 219122 ms, counts 83188 ms, line 1 ms
+2026-12-22T04:10:43.362Z · skeptic · AaKJwvnD0ocfwyPNllPk · allow · allow: The diff only replaces the global `parseInt` with `Number.parseInt` without changing the arguments or logic. (14128 ms)
+2026-12-22T04:10:44.533Z · job · AaKJwvnD0ocfwyPNllPk · TESTED · local checks passed (scope 319 ms, size 148 ms, whitespace 138 ms, eslint 15362 ms, tsc 17252 ms, jest 219122 ms, counts 83188 ms, line 1 ms); committed 83ffa14ba3
+2026-12-22T04:10:44.541Z · job · AaKJwvnD0ocfwyPNllPk · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global `parseInt` with `Number.parseInt` without changing the arguments or logic.)
+2026-12-22T04:10:44.552Z · job · AaKJ6gEtxaliKM4HeQhN · FIXING · fix attempt 1 started
+2026-12-22T04:10:45.735Z · tirion · AaKJ6gEtxaliKM4HeQhN · start · tirion fix-AaKJ6gEtxaliKM4HeQhN-a1 started
+2026-12-22T04:10:51.322Z · job · AaKJwvnD0ocfwyPNllPk · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPk: origin nothing -> 83ffa14ba3
+2026-12-22T04:11:00.723Z · job · AaKJwvnD0ocfwyPNllPk · PR_OPEN · opened PR #78 https://github.com/PranavAga/prl-citizen-frontend/pull/78
+2026-12-22T04:11:00.864Z · job · AaKJwvnD0ocfwyPNllPk · SONAR_PENDING · waiting for CI and SonarQube on PR #78 at 83ffa14ba3
+2026-12-22T04:11:05.436Z · sonar · AaKJwvnD0ocfwyPNllPk · waiting · PR #78: ci pending
+2026-12-22T04:13:01.534Z · crew · - · heartbeat · alive
+2026-12-22T04:14:08.924Z · tirion · AaKJ6gEtxaliKM4HeQhN · exit · tirion fix-AaKJ6gEtxaliKM4HeQhN-a1: exit 0 in 203 s, 3 model requests, 3 tool calls, 27712 in / 393 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:14:10.749Z · job · AaKJ6gEtxaliKM4HeQhN · FIXED · fix attempt 1 finished
+2026-12-22T04:14:11.087Z · gatekeeper · AaKJ6gEtxaliKM4HeQhN · check · scope failed after scope 325 ms
+2026-12-22T04:14:11.098Z · job · AaKJ6gEtxaliKM4HeQhN · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T04:14:11.106Z · job · AaKJ6gEtxaliKM4HeQhN · FIXING · fix attempt 2 started
+2026-12-22T04:14:11.754Z · tirion · AaKJ6gEtxaliKM4HeQhN · start · tirion fix-AaKJ6gEtxaliKM4HeQhN-a2 started
+2026-12-22T04:15:44.274Z · job · AaKJwvnD0ocfwyPNllPk · GATE_PASSED · PR #78: ci passed, the gate is OK, no new issues
+2026-12-22T04:15:45.005Z · job · AaKJwvnD0ocfwyPNllPk · label · the crew is in label-only mode now (master is red): labelling PR #78 instead of merging
+2026-12-22T04:15:50.666Z · job · AaKJwvnD0ocfwyPNllPk · LABELLED · PR #78 labelled ready-for-morning; branch night/AaKJwvnD0ocfwyPNllPk kept
+2026-12-22T04:16:28.017Z · scout · - · rescan · rescan due
+2026-12-22T04:16:30.620Z · scout · AaKJwvnD0ocfwyPNllPl · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T04:16:30.697Z · scout · - · scan · scan done: seen 200, queued 1, recovered 0, skipped none, deferred already-attempted=150 file-busy=49, 0 triage call(s) in 0.0 s
+2026-12-22T04:18:01.544Z · crew · - · heartbeat · alive
+2026-12-22T04:18:06.274Z · job · AaKJwvnD0ocfwyPNllPl · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\220 on night/AaKJwvnD0ocfwyPNllPl, base 49ef5dd578
+2026-12-22T04:18:34.937Z · tirion · AaKJ6gEtxaliKM4HeQhN · exit · tirion fix-AaKJ6gEtxaliKM4HeQhN-a2: exit 0 in 263 s, 5 model requests, 4 tool calls, 47582 in / 614 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:18:35.558Z · job · AaKJ6gEtxaliKM4HeQhN · FIXED · fix attempt 2 finished
+2026-12-22T04:23:01.600Z · crew · - · heartbeat · alive
+2026-12-22T04:24:22.298Z · gatekeeper · AaKJ6gEtxaliKM4HeQhN · check · attempt 2: every check passed after scope 362 ms, size 137 ms, whitespace 119 ms, eslint 29465 ms, tsc 18246 ms, jest 236353 ms, counts 61883 ms, line 0 ms
+2026-12-22T04:24:37.734Z · skeptic · AaKJ6gEtxaliKM4HeQhN · allow · allow: The diff only replaces the string concatenation operator with a template literal that produces an identical string value. (14374 ms)
+2026-12-22T04:24:38.942Z · job · AaKJ6gEtxaliKM4HeQhN · TESTED · local checks passed (scope 362 ms, size 137 ms, whitespace 119 ms, eslint 29465 ms, tsc 18246 ms, jest 236353 ms, counts 61883 ms, line 0 ms); committed 82e03224f0
+2026-12-22T04:24:38.952Z · job · AaKJ6gEtxaliKM4HeQhN · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the string concatenation operator with a template literal that produces an identical string value.)
+2026-12-22T04:24:38.962Z · job · AaKJwvnD0ocfwyPNllPl · FIXING · fix attempt 1 started
+2026-12-22T04:24:40.041Z · tirion · AaKJwvnD0ocfwyPNllPl · start · tirion fix-AaKJwvnD0ocfwyPNllPl-a1 started
+2026-12-22T04:24:45.475Z · job · AaKJ6gEtxaliKM4HeQhN · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhN: origin nothing -> 82e03224f0
+2026-12-22T04:24:54.084Z · job · AaKJ6gEtxaliKM4HeQhN · PR_OPEN · opened PR #79 https://github.com/PranavAga/prl-citizen-frontend/pull/79
+2026-12-22T04:24:54.243Z · job · AaKJ6gEtxaliKM4HeQhN · SONAR_PENDING · waiting for CI and SonarQube on PR #79 at 82e03224f0
+2026-12-22T04:25:00.824Z · sonar · AaKJ6gEtxaliKM4HeQhN · waiting · PR #79: ci pending
+2026-12-22T04:28:01.562Z · crew · - · heartbeat · alive
+2026-12-22T04:28:47.782Z · tirion · AaKJwvnD0ocfwyPNllPl · exit · tirion fix-AaKJwvnD0ocfwyPNllPl-a1: exit 0 in 248 s, 4 model requests, 3 tool calls, 37715 in / 542 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:28:48.786Z · job · AaKJwvnD0ocfwyPNllPl · FIXED · fix attempt 1 finished
+2026-12-22T04:29:47.694Z · job · AaKJ6gEtxaliKM4HeQhN · GATE_PASSED · PR #79: ci passed, the gate is OK, no new issues
+2026-12-22T04:29:50.994Z · job · AaKJ6gEtxaliKM4HeQhN · label · the crew is in label-only mode now (master is red): labelling PR #79 instead of merging
+2026-12-22T04:30:13.117Z · job · AaKJ6gEtxaliKM4HeQhN · LABELLED · PR #79 labelled ready-for-morning; branch night/AaKJ6gEtxaliKM4HeQhN kept
+2026-12-22T04:31:28.520Z · scout · - · rescan · rescan due
+2026-12-22T04:32:39.291Z · scout · AaKJ6gEtxaliKM4HeQhO · triage · SAFE in 60371 ms, 41 output tokens: This fix is a mechanical conversion of string concatenation to a template literal that does not change behavior.
+2026-12-22T04:32:39.588Z · scout · - · scan · scan done: seen 200, queued 1, recovered 0, skipped none, deferred already-attempted=151 file-busy=48, 1 triage call(s) in 60.4 s
+2026-12-22T04:33:01.669Z · crew · - · heartbeat · alive
+2026-12-22T04:33:03.361Z · gatekeeper · AaKJwvnD0ocfwyPNllPl · check · attempt 1: every check passed after scope 324 ms, size 126 ms, whitespace 113 ms, eslint 15143 ms, tsc 16580 ms, jest 199727 ms, counts 22344 ms, line 1 ms
+2026-12-22T04:33:20.208Z · skeptic · AaKJwvnD0ocfwyPNllPl · allow · allow: The diff only replaces the global `parseInt` with `Number.parseInt` without changing any arguments or logic. (16476 ms)
+2026-12-22T04:33:22.509Z · job · AaKJwvnD0ocfwyPNllPl · TESTED · local checks passed (scope 324 ms, size 126 ms, whitespace 113 ms, eslint 15143 ms, tsc 16580 ms, jest 199727 ms, counts 22344 ms, line 1 ms); committed e44f3182bd
+2026-12-22T04:33:22.517Z · job · AaKJwvnD0ocfwyPNllPl · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global `parseInt` with `Number.parseInt` without changing any arguments or logic.)
+2026-12-22T04:33:31.960Z · job · AaKJwvnD0ocfwyPNllPl · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPl: origin nothing -> e44f3182bd
+2026-12-22T04:33:32.649Z · job · AaKJ6gEtxaliKM4HeQhO · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\221 on night/AaKJ6gEtxaliKM4HeQhO, base 49ef5dd578
+2026-12-22T04:33:32.838Z · job · AaKJ6gEtxaliKM4HeQhO · FIXING · fix attempt 1 started
+2026-12-22T04:33:34.201Z · tirion · AaKJ6gEtxaliKM4HeQhO · start · tirion fix-AaKJ6gEtxaliKM4HeQhO-a1 started
+2026-12-22T04:33:39.558Z · job · AaKJwvnD0ocfwyPNllPl · PR_OPEN · opened PR #80 https://github.com/PranavAga/prl-citizen-frontend/pull/80
+2026-12-22T04:33:39.708Z · job · AaKJwvnD0ocfwyPNllPl · SONAR_PENDING · waiting for CI and SonarQube on PR #80 at e44f3182bd
+2026-12-22T04:33:43.788Z · sonar · AaKJwvnD0ocfwyPNllPl · waiting · PR #80: ci pending
+2026-12-22T04:36:14.189Z · tirion · AaKJ6gEtxaliKM4HeQhO · exit · tirion fix-AaKJ6gEtxaliKM4HeQhO-a1: exit 0 in 160 s, 3 model requests, 2 tool calls, 27466 in / 257 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:36:14.842Z · job · AaKJ6gEtxaliKM4HeQhO · FIXED · fix attempt 1 finished
+2026-12-22T04:37:34.625Z · job · AaKJwvnD0ocfwyPNllPl · GATE_PASSED · PR #80: ci passed, the gate is OK, no new issues
+2026-12-22T04:37:38.928Z · job · AaKJwvnD0ocfwyPNllPl · label · the crew is in label-only mode now (master is red): labelling PR #80 instead of merging
+2026-12-22T04:38:01.583Z · crew · - · heartbeat · alive
+2026-12-22T04:38:50.004Z · job · AaKJwvnD0ocfwyPNllPl · LABELLED · PR #80 labelled ready-for-morning; branch night/AaKJwvnD0ocfwyPNllPl kept
+2026-12-22T04:40:47.594Z · gatekeeper · AaKJ6gEtxaliKM4HeQhO · check · attempt 1: every check passed after scope 357 ms, size 123 ms, whitespace 115 ms, eslint 14388 ms, tsc 17496 ms, jest 223909 ms, counts 16349 ms, line 0 ms
+2026-12-22T04:41:01.690Z · skeptic · AaKJ6gEtxaliKM4HeQhO · allow · allow: The diff only replaces a string concatenation with an equivalent template literal, preserving the original string value. (13211 ms)
+2026-12-22T04:41:02.437Z · job · AaKJ6gEtxaliKM4HeQhO · TESTED · local checks passed (scope 357 ms, size 123 ms, whitespace 115 ms, eslint 14388 ms, tsc 17496 ms, jest 223909 ms, counts 16349 ms, line 0 ms); committed 2daec05ff0
+2026-12-22T04:41:02.445Z · job · AaKJ6gEtxaliKM4HeQhO · REVIEWED · the Skeptic found no behaviour change (The diff only replaces a string concatenation with an equivalent template literal, preserving the original string value.)
+2026-12-22T04:41:08.460Z · job · AaKJ6gEtxaliKM4HeQhO · PUSHED · pushed night/AaKJ6gEtxaliKM4HeQhO: origin nothing -> 2daec05ff0
+2026-12-22T04:41:14.211Z · job · AaKJ6gEtxaliKM4HeQhO · PR_OPEN · opened PR #81 https://github.com/PranavAga/prl-citizen-frontend/pull/81
+2026-12-22T04:41:14.359Z · job · AaKJ6gEtxaliKM4HeQhO · SONAR_PENDING · waiting for CI and SonarQube on PR #81 at 2daec05ff0
+2026-12-22T04:41:16.836Z · sonar · AaKJ6gEtxaliKM4HeQhO · waiting · PR #81: ci pending
+2026-12-22T04:43:01.589Z · crew · - · heartbeat · alive
+2026-12-22T04:44:52.334Z · job · AaKJ6gEtxaliKM4HeQhO · GATE_PASSED · PR #81: ci passed, the gate is OK, no new issues
+2026-12-22T04:44:53.128Z · job · AaKJ6gEtxaliKM4HeQhO · label · the crew is in label-only mode now (master is red): labelling PR #81 instead of merging
+2026-12-22T04:44:58.263Z · job · AaKJ6gEtxaliKM4HeQhO · LABELLED · PR #81 labelled ready-for-morning; branch night/AaKJ6gEtxaliKM4HeQhO kept
+2026-12-22T04:46:28.028Z · scout · - · rescan · rescan due
+2026-12-22T04:46:32.168Z · scout · AaKJwvnD0ocfwyPNllPm · triage · SAFE by rule (plain parseInt/parseFloat): est_lines 1
+2026-12-22T04:46:47.897Z · scout · AaKJ6gEtxaliKM4HeQhP · triage · SAFE in 15560 ms, 41 output tokens: Switching the string concatenation to a template literal changes no behavior and is a straightforward mechanical fix.
+2026-12-22T04:46:47.952Z · scout · - · scan · scan done: seen 200, queued 2, recovered 0, skipped none, deferred already-attempted=152 file-busy=46, 1 triage call(s) in 15.6 s
+2026-12-22T04:47:13.026Z · job · AaKJwvnD0ocfwyPNllPm · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\222 on night/AaKJwvnD0ocfwyPNllPm, base 49ef5dd578
+2026-12-22T04:47:13.081Z · job · AaKJwvnD0ocfwyPNllPm · FIXING · fix attempt 1 started
+2026-12-22T04:47:13.971Z · tirion · AaKJwvnD0ocfwyPNllPm · start · tirion fix-AaKJwvnD0ocfwyPNllPm-a1 started
+2026-12-22T04:47:15.782Z · job · AaKJ6gEtxaliKM4HeQhP · WORKTREE_READY · worktree ready at C:\Users\drshw\Desktop\Pranav\hack_nightshift\wt\223 on night/AaKJ6gEtxaliKM4HeQhP, base 49ef5dd578
+2026-12-22T04:48:01.600Z · crew · - · heartbeat · alive
+2026-12-22T04:49:59.034Z · tirion · AaKJwvnD0ocfwyPNllPm · exit · tirion fix-AaKJwvnD0ocfwyPNllPm-a1: exit 0 in 165 s, 3 model requests, 2 tool calls, 28219 in / 276 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T04:50:00.087Z · job · AaKJwvnD0ocfwyPNllPm · FIXED · fix attempt 1 finished
+2026-12-22T04:53:02.146Z · crew · - · heartbeat · alive
+2026-12-22T04:54:02.947Z · gatekeeper · AaKJwvnD0ocfwyPNllPm · check · attempt 1: every check passed after scope 333 ms, size 133 ms, whitespace 118 ms, eslint 15261 ms, tsc 17296 ms, jest 178715 ms, counts 30986 ms, line 2 ms
+2026-12-22T04:54:20.864Z · skeptic · AaKJwvnD0ocfwyPNllPm · allow · allow: The diff only replaces the global parseInt function with Number.parseInt as requested by the fix, which is a zero-cost refactoring in JavaScript. (16866 ms)
+2026-12-22T04:54:21.642Z · job · AaKJwvnD0ocfwyPNllPm · TESTED · local checks passed (scope 333 ms, size 133 ms, whitespace 118 ms, eslint 15261 ms, tsc 17296 ms, jest 178715 ms, counts 30986 ms, line 2 ms); committed f36fd50d1c
+2026-12-22T04:54:21.651Z · job · AaKJwvnD0ocfwyPNllPm · REVIEWED · the Skeptic found no behaviour change (The diff only replaces the global parseInt function with Number.parseInt as requested by the fix, which is a zero-cost refactoring in JavaScript.)
+2026-12-22T04:54:21.661Z · job · AaKJ6gEtxaliKM4HeQhP · FIXING · fix attempt 1 started
+2026-12-22T04:54:22.654Z · tirion · AaKJ6gEtxaliKM4HeQhP · start · tirion fix-AaKJ6gEtxaliKM4HeQhP-a1 started
+2026-12-22T04:54:27.495Z · job · AaKJwvnD0ocfwyPNllPm · PUSHED · pushed night/AaKJwvnD0ocfwyPNllPm: origin nothing -> f36fd50d1c
+2026-12-22T04:54:35.362Z · job · AaKJwvnD0ocfwyPNllPm · PR_OPEN · opened PR #82 https://github.com/PranavAga/prl-citizen-frontend/pull/82
+2026-12-22T04:54:35.580Z · job · AaKJwvnD0ocfwyPNllPm · SONAR_PENDING · waiting for CI and SonarQube on PR #82 at f36fd50d1c
+2026-12-22T04:54:39.557Z · sonar · AaKJwvnD0ocfwyPNllPm · waiting · PR #82: ci pending
+2026-12-22T13:25:36.370Z · crew · - · time-limit · time limit reached: no new jobs; the jobs in flight finish
+2026-12-22T13:25:36.536Z · ledger · - · lease-lost · lost lease(s): AaKJwvnD0ocfwyPNllPm, AaKJ6gEtxaliKM4HeQhP
+2026-12-22T13:25:36.733Z · crew · - · heartbeat · alive
+2026-12-22T13:25:37.012Z · scout · - · rescan · rescan due
+2026-12-22T13:25:37.135Z · tirion · AaKJ6gEtxaliKM4HeQhP · exit · tirion fix-AaKJ6gEtxaliKM4HeQhP-a1: exit 143 in 30683 s, no result file
+2026-12-22T13:25:37.144Z · gatekeeper · AaKJ6gEtxaliKM4HeQhP · check · attempt 1 not checked: tirion timed out after 900 s
+2026-12-22T13:25:37.213Z · job · AaKJ6gEtxaliKM4HeQhP · RETRY · attempt 1 was rejected; trying attempt 2
+2026-12-22T13:25:37.220Z · job · AaKJ6gEtxaliKM4HeQhP · FIXING · fix attempt 2 started
+2026-12-22T13:25:38.188Z · sonar · AaKJwvnD0ocfwyPNllPm · waiting · PR #82: poll failed: gh pr view 82 --repo PranavAga/prl-citizen-frontend --json number,state,url,headRefName,headRefOid,baseRefName,isCrossRepository,mergedAt,mergeCommit,labels: timed out after 60000 ms
+2026-12-22T13:25:38.282Z · job · AaKJwvnD0ocfwyPNllPm · incident · sonar-timeout; PR #82 stays open for a human
+2026-12-22T13:25:38.298Z · crew · - · master-watch · failed: gh run list --repo PranavAga/prl-citizen-frontend --branch master --workflow ci.yml --json databaseId,headSha,status,conclusion,event --limit 10: exit 1: error connecting to api.github.com | check your internet connection or https://githubstatus.com | ! Could not refresh the token of account PranavAga on github.com: Post "https://github.com/login/oauth/access_token": dial tcp: lookup github.com: no such host. The token has expired or is about to expire, so requests may fail until a refresh succeeds.
+2026-12-22T13:25:38.711Z · crew · - · rescan · failed: git fetch origin master exited 128: fatal: unable to access 'https://github.com/PranavAga/prl-citizen-frontend.git/': Could not resolve host: github.com
+2026-12-22T13:25:38.818Z · job · AaKJwvnD0ocfwyPNllPm · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJwvnD0ocfwyPNllPm-a1.diff
+2026-12-22T13:25:39.684Z · tirion · AaKJ6gEtxaliKM4HeQhP · start · tirion fix-AaKJ6gEtxaliKM4HeQhP-a2 started
+2026-12-22T13:25:40.969Z · job · AaKJwvnD0ocfwyPNllPm · cleanup · deleted the local branch night/AaKJwvnD0ocfwyPNllPm
+2026-12-22T13:25:40.974Z · job · AaKJwvnD0ocfwyPNllPm · ABANDONED · sonar-timeout (PR #82 stays open)
+2026-12-22T13:25:40.999Z · ledger · AaKJwvnD0ocfwyPNllPm · settle · the queue refused the ABANDONED settlement: lease_expired
+2026-12-22T13:27:10.745Z · tirion · AaKJ6gEtxaliKM4HeQhP · exit · tirion fix-AaKJ6gEtxaliKM4HeQhP-a2: exit 0 in 91 s, 3 model requests, 2 tool calls, 27666 in / 316 out tokens (ollama qwen3.5:9b-q4_K_M)
+2026-12-22T13:27:11.010Z · fixer · AaKJ6gEtxaliKM4HeQhP · prettier · prettier did not finish cleanly (exit 2: [[31merror[39m] src/main/app/case/CosApiClient.ts: SyntaxError: '}' expected. (484:73))
+2026-12-22T13:27:11.015Z · job · AaKJ6gEtxaliKM4HeQhP · FIXED · fix attempt 2 finished
+2026-12-22T13:27:34.675Z · gatekeeper · AaKJ6gEtxaliKM4HeQhP · check · eslint failed after scope 149 ms, size 62 ms, whitespace 53 ms, eslint 23391 ms
+2026-12-22T13:27:34.951Z · job · AaKJ6gEtxaliKM4HeQhP · diff · saved the diff to C:\Users\drshw\Desktop\Pranav\hack_nightshift\debt-collectors\runs\2026-12-21\diffs\AaKJ6gEtxaliKM4HeQhP-a2.diff
+2026-12-22T13:27:35.590Z · job · AaKJ6gEtxaliKM4HeQhP · cleanup · deleted the local branch night/AaKJ6gEtxaliKM4HeQhP
+2026-12-22T13:27:35.595Z · job · AaKJ6gEtxaliKM4HeQhP · ABANDONED · eslint failed:   484:72  error  Parsing error: '}' expected
+2026-12-22T13:27:35.639Z · ledger · AaKJ6gEtxaliKM4HeQhP · settle · the queue refused the ABANDONED settlement: lease_expired
+2026-12-22T13:27:35.639Z · crew · - · stop · crew stopped (time-limit)

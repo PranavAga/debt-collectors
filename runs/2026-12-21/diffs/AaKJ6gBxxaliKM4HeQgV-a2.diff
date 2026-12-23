@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/tasklistresponse/proceedings/ProceedingDetailsMapper.ts b/src/main/steps/tasklistresponse/proceedings/ProceedingDetailsMapper.ts
+index 5ecfd80bb..0ded369ed 100644
+--- a/src/main/steps/tasklistresponse/proceedings/ProceedingDetailsMapper.ts
++++ b/src/main/steps/tasklistresponse/proceedings/ProceedingDetailsMapper.ts
+@@ -179,9 +179,8 @@ export function getLocalDate(orderDate: string): Date {
+     return new Date(orderDate[''], orderDate[''], orderDate['']);
+   } else if (orderDate) {
+     return new Date(orderDate['year'], orderDate['month'] - 1, orderDate['day']);
+-  } else {
+-    return new Date(orderDate['year'], orderDate['month'] - 1, orderDate['day']);
+   }
++  return new Date(orderDate['year'], orderDate['month'] - 1, orderDate['day']);
+ }
+ 
+ export function getDisplayDate(orderDate: Date | undefined): CaseDate {

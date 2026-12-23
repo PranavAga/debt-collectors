@@ -1,0 +1,13 @@
+diff --git a/src/main/app/case/CosApiClient.ts b/src/main/app/case/CosApiClient.ts
+index e7e4317a8..f521c0d52 100644
+--- a/src/main/app/case/CosApiClient.ts
++++ b/src/main/app/case/CosApiClient.ts
+@@ -481,7 +481,7 @@ export class CosApiClient {
+   ): Promise<{ caseData: CaseWithId; hearingData: HearingData | null }> {
+     try {
+       const response = await this.client.get(
+-        config.get('services.cos.url') + `/retrieve-case-and-hearing/${caseId}/${hearingNeeded}`
++        config.get('services.cos.url') + `${/retrieve-case-and-hearing/${caseId}/${hearingNeeded}}`
+       );
+       const { caseData, hearings } = response.data;
+ 

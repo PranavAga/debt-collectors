@@ -1,0 +1,17 @@
+diff --git a/src/main/steps/tasklistresponse/proceedings/documentUpload/postController.ts b/src/main/steps/tasklistresponse/proceedings/documentUpload/postController.ts
+index 8b08b6451..4ed613a5f 100644
+--- a/src/main/steps/tasklistresponse/proceedings/documentUpload/postController.ts
++++ b/src/main/steps/tasklistresponse/proceedings/documentUpload/postController.ts
+@@ -193,10 +193,9 @@ export const validate = (
+       },
+       isResponseJourney
+     );
+-  } else {
+-    return true;
+   }
+-};
++  return true
++;
+ /**
+  * It's a function that handles errors that occur during the upload process
+  * @param req - AppRequest<AnyObject>

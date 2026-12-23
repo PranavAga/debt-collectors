@@ -1,0 +1,13 @@
+diff --git a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+index bdac4c84e..cce95e421 100644
+--- a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
++++ b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+@@ -791,7 +791,7 @@ export const ApplicantDetails = (
+     newApplicantData.push(
+       {
+         key: keys['contactDetailsOf'].split('[^applicantName^]').join(applicantFullName),
+-        visuallyHiddenText: `${keys['applicantLabel']} ${parseInt(applicant) + 1} ${keys['contactDetailsOf']
++        visuallyHiddenText: `${keys['applicantLabel']} ${Number.parseInt(applicant) + 1} ${keys['contactDetailsOf'
+           .split('[^applicantName^]')
+           .join(applicantFullName)}`,
+         anchorReference: applicantContactDetailsAnchorRef,

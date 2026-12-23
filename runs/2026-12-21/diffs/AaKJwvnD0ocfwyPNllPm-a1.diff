@@ -1,0 +1,13 @@
+diff --git a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+index bc71dbc98..abccc17f7 100644
+--- a/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
++++ b/src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts
+@@ -1674,7 +1674,7 @@ export const RespondentDetails = (
+       },
+       {
+         key: keys['hasNameChanged'],
+-        visuallyHiddenText: `${keys['respondents']} ${parseInt(respondent) + 1} ${keys['hasNameChanged']}`,
++        visuallyHiddenText: `${keys['respondents']} ${Number.parseInt(respondent) + 1} ${keys['hasNameChanged']}`,
+         anchorReference: `hasNameChanged-respondent-${respondent}`,
+         valueHtml: populateError(
+           changeNameInformation?.[0],

@@ -1,0 +1,15 @@
+diff --git a/src/main/steps/c100-rebuild/utils.ts b/src/main/steps/c100-rebuild/utils.ts
+index 2090ff59e..c9b6f29e5 100644
+--- a/src/main/steps/c100-rebuild/utils.ts
++++ b/src/main/steps/c100-rebuild/utils.ts
+@@ -46,9 +46,8 @@ export const isC100ApplicationValid = (caseData: CaseWithId, req: AppRequest): b
+     const flow = getC100FlowType(caseData, req);
+     if (req.session.applicationSettings?.hasC100ApplicationBeenCompleted) {
+       return hasC100ApplicationBeenCompleted(flow, req, caseData);
+-    } else {
+-      return hasC100ApplicationInProgress(flow, caseData);
+     }
++    return hasC100ApplicationInProgress(flow, caseData);
+   } else {
+     return false;
+   }

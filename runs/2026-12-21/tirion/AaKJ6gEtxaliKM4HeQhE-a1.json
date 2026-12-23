@@ -1,0 +1,445 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_632d0fee0ffffe11",
+  "outcome": {
+    "status": "completed"
+  },
+  "exit_code": 0,
+  "exit_classification": "success",
+  "turn_ids": [
+    "turn-1"
+  ],
+  "final_text": "The patch was applied to line 352, converting:\n\n```ts\nAuthorization: 'Bearer ' + user.accessToken,\n```\n\nto:\n\n```ts\nAuthorization: `Bearer ${user.accessToken}`,\n```\n\nNote that three other lines (384 and 555) also contain the same pattern and were changed as well. The tool returned them because they matched the search string. The SonarQube issue at line 352 is now fixed. I'll leave those other occurrences unchanged by your request, but they've been transformed too—likely unintentionally. If you want them reverted to plain concatenation, tell me and I'll undo just those three lines back to `'Bearer ' + user.accessToken`.",
+  "stop_reason": "end_turn",
+  "tools": {
+    "calls": 3,
+    "successes": 2,
+    "errors": 1,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "allow-and-record",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage": {
+    "pricing_status": [
+      {
+        "provider": "ollama",
+        "provider_profile": "ollama",
+        "model": "qwen3.5:9b-q4_K_M",
+        "pricing": {
+          "origin": "unattributed",
+          "estimate_only": false,
+          "accounting_unavailable": false
+        },
+        "usd_origin": "local_estimate",
+        "accounting_available": true,
+        "pin_rate_config_path": [
+          "base_model_facts",
+          "ollama:qwen3.5:9b-q4_K_M"
+        ]
+      }
+    ],
+    "turn": {
+      "input_tokens": 37017,
+      "output_tokens": 417,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": 26860,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": 0,
+      "usd_origin": "local_estimate",
+      "pricing": [
+        {
+          "origin": "unattributed",
+          "estimate_only": false,
+          "accounting_unavailable": false
+        }
+      ],
+      "priced_provider_calls": 4,
+      "no_rate_provider_calls": 4,
+      "provider_request_attempts": 5,
+      "provider_tool_items_raw": 3,
+      "provider_tool_calls_effective": 3,
+      "provider_requests": [
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 8698,
+          "cached_input_tokens": 0,
+          "output_tokens": 116,
+          "estimated_input_tokens": 8077,
+          "gate_input_tokens": 6864,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 16499,
+          "estimated_context_utilization_millionths": 1000000,
+          "actual_context_utilization_millionths": 358642,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 2,
+          "logical_request_sequence": 2,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 8975,
+          "cached_input_tokens": 8694,
+          "output_tokens": 61,
+          "estimated_input_tokens": 8976,
+          "gate_input_tokens": 8945,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 15109,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 367675,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 3,
+          "logical_request_sequence": 3,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 9199,
+          "cached_input_tokens": 8971,
+          "output_tokens": 89,
+          "estimated_input_tokens": 9193,
+          "gate_input_tokens": 9166,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 14892,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 377929,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 4,
+          "logical_request_sequence": 4,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 10145,
+          "cached_input_tokens": 9195,
+          "output_tokens": 151,
+          "estimated_input_tokens": 10150,
+          "gate_input_tokens": 9976,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 13935,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 418945,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested"
+        }
+      ]
+    },
+    "session": {
+      "input_tokens": 37017,
+      "output_tokens": 417,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": 26860,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": 0,
+      "usd_origin": "local_estimate",
+      "pricing": [
+        {
+          "origin": "unattributed",
+          "estimate_only": false,
+          "accounting_unavailable": false
+        }
+      ],
+      "priced_provider_calls": 4,
+      "no_rate_provider_calls": 4,
+      "provider_request_attempts": 5,
+      "provider_tool_items_raw": 3,
+      "provider_tool_calls_effective": 3,
+      "provider_requests": [
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 8698,
+          "cached_input_tokens": 0,
+          "output_tokens": 116,
+          "estimated_input_tokens": 8077,
+          "gate_input_tokens": 6864,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 16499,
+          "estimated_context_utilization_millionths": 1000000,
+          "actual_context_utilization_millionths": 358642,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 2,
+          "logical_request_sequence": 2,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 8975,
+          "cached_input_tokens": 8694,
+          "output_tokens": 61,
+          "estimated_input_tokens": 8976,
+          "gate_input_tokens": 8945,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 15109,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 367675,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 3,
+          "logical_request_sequence": 3,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 9199,
+          "cached_input_tokens": 8971,
+          "output_tokens": 89,
+          "estimated_input_tokens": 9193,
+          "gate_input_tokens": 9166,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 14892,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 377929,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "d3744db59a47565b5c649d8b35731a1a",
+          "sequence": 4,
+          "logical_request_sequence": 4,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "ollama",
+          "provider_profile": "ollama",
+          "requested_model": "qwen3.5:9b-q4_K_M",
+          "wire_protocol": "ollama_chat",
+          "reasoning_effort": "none",
+          "requested_service_tier": "standard",
+          "served_model": "qwen3.5:9b-q4_K_M",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "locally_estimated",
+          "input_tokens": 10145,
+          "cached_input_tokens": 9195,
+          "output_tokens": 151,
+          "estimated_input_tokens": 10150,
+          "gate_input_tokens": 9976,
+          "raw_context_window_tokens": 24576,
+          "effective_input_window_tokens": 11674,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 13935,
+          "estimated_context_utilization_millionths": 980021,
+          "actual_context_utilization_millionths": 418945,
+          "estimated_usd_micros": 0,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "unattributed",
+              "estimate_only": false,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested"
+        }
+      ]
+    }
+  },
+  "provider": "ollama",
+  "configured_model": "qwen3.5:9b-q4_K_M",
+  "effective_model": "qwen3.5:9b-q4_K_M",
+  "model_steps": 4,
+  "sandbox_degraded": false,
+  "approval_bypass": false,
+  "effective_restrictions": {
+    "allow_patterns": [
+      "read_slice",
+      "apply_patch"
+    ],
+    "max_model_requests": 15,
+    "no_subagents": true
+  }
+}

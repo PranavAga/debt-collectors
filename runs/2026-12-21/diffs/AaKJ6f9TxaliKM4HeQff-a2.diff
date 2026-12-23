@@ -1,0 +1,13 @@
+diff --git a/src/main/steps/c100-rebuild/other-person-details/address/select/SelectAddressPostController.ts b/src/main/steps/c100-rebuild/other-person-details/address/select/SelectAddressPostController.ts
+index ad9d7412f..4a2ca6820 100644
+--- a/src/main/steps/c100-rebuild/other-person-details/address/select/SelectAddressPostController.ts
++++ b/src/main/steps/c100-rebuild/other-person-details/address/select/SelectAddressPostController.ts
+@@ -28,7 +28,7 @@ export default class SelectAddressPostController extends PostController<AnyObjec
+ 
+       req.session.userCase.oprs_otherPersons = updatePartyDetails(
+         {
+-          ...(getPartyDetails(otherPersonId, req.session.userCase.oprs_otherPersons) as C100RebuildPartyDetails),
++          getPartyDetails(otherPersonId, req.session.userCase.oprs_otherPersons)
+           address: {
+             PostCode: postcode,
+             AddressLine1: street1,
