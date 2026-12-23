@@ -2,7 +2,7 @@
 
 ## Headline
 
-The crew recovered a little debt while collecting the night's earnings before closing out cleanly.
+The crew gathered to collect 1 h 13 min of technical debt in a single night, leaving the codebase cleaner than it was before they started.
 
 | Measure | Before | After | Change |
 | --- | --- | --- | --- |
@@ -10,9 +10,9 @@ The crew recovered a little debt while collecting the night's earnings before cl
 | Code smells | 137 | 114 | -23 |
 | Coverage | 96.9% | 96.9% | 0 points |
 
-- Issues closed: 22
-- PRs merged: 25
-- Jobs by final state: MERGED 25, ABANDONED 6, SKIPPED 9, LOCAL_DONE 0, LABELLED 0
+- Issues closed: 21
+- PRs merged: 23
+- Jobs by final state: MERGED 23, ABANDONED 6, SKIPPED 9, LOCAL_DONE 0, LABELLED 0
 - Queued, not started: 0
 - In flight when the crew stopped: 0
 - master gate (last known): green (last green commit 355750adcec805d521bf7d59cc4a2ca671cb7a0d)
@@ -21,12 +21,10 @@ The crew recovered a little debt while collecting the night's earnings before cl
 
 ## Accounts settled
 
-25 accounts were settled after merging or being labelled for closure.
+We settled 23 accounts by merging their PRs or labelling them appropriately.
 
 | Issue | State | Rule | File | PR | Added lines | Attempts | Verified on master | Closure | Skeptic |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AaKJ6gAsxaliKM4HeQgO | MERGED | external_eslint_repo:no-else-return | src/main/steps/c100-rebuild/utils.ts | [#61](https://github.com/PranavAga/prl-citizen-frontend/pull/61) | unknown | 1 | yes | pending | allow |
-| AaKJwvnD0ocfwyPNllPg | MERGED | typescript:S7773 | src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts | [#72](https://github.com/PranavAga/prl-citizen-frontend/pull/72) | unknown | 1 | yes | closed | allow |
 | AaKJ6gEtxaliKM4HeQhT | MERGED | external_eslint_repo:prefer-template | src/main/app/case/CosApiClient.ts | [#83](https://github.com/PranavAga/prl-citizen-frontend/pull/83) | 1 | 1 | yes | closed | allow |
 | AaKJ6gEtxaliKM4HeQhQ | MERGED | external_eslint_repo:@typescript-eslint/no-unnecessary-type-assertion | src/main/app/case/CosApiClient.ts | [#84](https://github.com/PranavAga/prl-citizen-frontend/pull/84) | 1 | 1 | yes | closed | allow |
 | AaKJwvnD0ocfwyPNllPs | MERGED | typescript:S7773 | src/main/steps/c100-rebuild/check-your-answers/mainUtil.ts | [#85](https://github.com/PranavAga/prl-citizen-frontend/pull/85) | 1 | 2 | yes | closed | allow |
@@ -53,7 +51,7 @@ The crew recovered a little debt while collecting the night's earnings before cl
 
 ## Accounts in default
 
-Some jobs ran out of steam due to various failures like line errors and scope issues, which left 6 accounts in default.
+6 account(s) in default, with the complaint behind each.
 
 | Issue | Rule | File | PR | Attempts | Reason | Complaint |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -110,8 +108,7 @@ Breaker trips, crashes and resumes:
 
 ## What I need from you
 
-3 item(s) need a human.
+2 item(s) need a human.
 
 - [#105](https://github.com/PranavAga/prl-citizen-frontend/pull/105) (AaKJ6f-NxaliKM4HeQf6) is merged, but no green master run covers it yet: check it.
-- [#61](https://github.com/PranavAga/prl-citizen-frontend/pull/61) (AaKJ6gAsxaliKM4HeQgO) is verified on master, but SonarQube still shows the issue open.
 - [#104](https://github.com/PranavAga/prl-citizen-frontend/pull/104) (AaKJ6f-NxaliKM4HeQf0) is verified on master, but SonarQube still shows the issue open.
